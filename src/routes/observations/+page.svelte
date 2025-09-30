@@ -3,6 +3,8 @@
   import { onMount } from "svelte";
   import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
   import TaxonChooser from '$lib/components/TaxonChooser.svelte';
+  import UserChooser from '$lib/components/UserChooser.svelte';
+  import PlaceChooser from '$lib/components/PlaceChooser.svelte';
 
   let observations = $state([]);
   let params = $state({});
@@ -22,30 +24,29 @@
   onMount(search);
 </script>
 
-<div class="grid h-screen">
-  <header class="p-4">
+<div class="h-screen">
+  <header class="p-4 shrink">
     <h1 class="h1">Observations</h1>
   </header>
 
   <div class="flex flex-row">
-    <aside id="controls" class="p-4 w-1/4">
-      <label class="label">
+    <aside id="controls" class="grid content-start p-4 w-1/4 gap-4">
+      <!-- <label class="label">
         <span class="label-text">User ID</span>
         <input class="input" type="text" name="user_id" bind:value={params.user_id} onchange={() => search()} />
-      </label>
-      <div class="my-4">
-        <TaxonChooser
-          bind:taxonId={params.taxon_id}
-          onChange={() => {
-            console.log('[+page.svelte] params.taxon_id: ', params.taxon_id);
-            search();
-          }}
-        />
-      </div>
-      <label class="label">
-        <span class="label-text">Place ID</span>
-        <input class="input" type="text" name="place_id" bind:value={params.place_id} onchange={() => search()} />
-      </label>
+      </label> -->
+      <UserChooser
+        bind:userId={params.user_id}
+        onChange={() => search()}
+      />
+      <TaxonChooser
+        bind:taxonId={params.taxon_id}
+        onChange={() => search()}
+      />
+      <PlaceChooser
+        bind:placeId={params.place_id}
+        onChange={() => search()}
+      />
     </aside>
 
     <main class="observations grid grid-cols-5 gap-2 p-4 w-3/4">
