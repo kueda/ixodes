@@ -42,8 +42,7 @@
     onInputValueChange={search.handleInputValueChange}
     {placeholder}
     class="w-full"
-    optionBase="text-start"
-    
+    optionBase="text-start w-full"
   >
     {#snippet item(item)}
       {@render itemContent({item})}
