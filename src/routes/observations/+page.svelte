@@ -7,6 +7,7 @@
   import UserChooser from '$lib/components/UserChooser.svelte';
   import PlaceChooser from '$lib/components/PlaceChooser.svelte';
   import ProjectChooser from '$lib/components/ProjectChooser.svelte';
+  import MultiChooser from '$lib/components/MultiChooser.svelte';
   import TriStateRadio from '$lib/components/TriStateRadio.svelte';
   import TriStateRadioRow from '$lib/components/TriStateRadioRow.svelte';
 
@@ -23,9 +24,11 @@
     'attribute-fields': false,
     'other-fields': false
   });
+
   async function search() {
     try {
       loading = true;
+      console.log('[+page.svelte] before search params.taxon_id: ', params.taxon_id)
       console.log('[+page.svelte] params', JSON.stringify(params))
       response = await inatjs.observations.search(params);
     } catch ( e ) {
@@ -50,9 +53,10 @@
   <div class="flex flex-row">
     <aside id="controls" class="sticky top-0 self-start grid content-start pt-4 pl-4 w-1/4 gap-4 h-screen overflow-y-auto">
       <div class="taxon-fields field-group grid gap-4 card">
-        <TaxonChooser
-          bind:taxonId={params.taxon_id}
-          onChange={() => search()}
+        <MultiChooser
+          chooserComponent={TaxonChooser}
+          bind:paramValue={params.taxon_id}
+          onChange={search}
         />
 
         {#if fieldGroupsExpanded['taxon-fields']}
@@ -136,9 +140,10 @@
       </div>
 
       <div class="place-fields field-group grid gap-4 card">
-        <PlaceChooser
-          bind:placeId={params.place_id}
-          onChange={() => search()}
+        <MultiChooser
+          chooserComponent={PlaceChooser}
+          bind:paramValue={params.place_id}
+          onChange={search}
         />
 
         {#if fieldGroupsExpanded['place-fields']}
@@ -196,18 +201,21 @@
       </div>
 
       <div class="user-fields field-group grid gap-4 card">
-        <UserChooser
-          bind:userId={params.user_id}
-          onChange={() => search()}
+        <MultiChooser
+          chooserComponent={UserChooser}
+          bind:paramValue={params.user_id}
+          onChange={search}
           label="Observer"
         />
 
         {#if fieldGroupsExpanded['user-fields']}
           <div transition:slide class="grid gap-4">
-            <UserChooser
-              bind:userId={params.ident_user_id}
+            <span class="label-text">Identifier</span>
+            <MultiChooser
+              chooserComponent={UserChooser}
+              bind:paramValue={params.ident_user_id}
+              onChange={search}
               label="Identifier"
-              onChange={() => search()}
             />
           </div>
         {/if}
@@ -296,18 +304,21 @@
       </div>
 
       <div class="project-fields field-group grid gap-4 card">
-        <ProjectChooser
-          bind:projectId={params.project_id}
+        <MultiChooser
+          chooserComponent={ProjectChooser}
+          bind:paramValue={params.project_id}
+          onChange={search}
           label="Project"
-          onChange={() => search()}
         />
 
         {#if fieldGroupsExpanded['project-fields']}
           <div transition:slide class="grid gap-4">
-            <ProjectChooser
-              bind:projectId={params.not_in_project}
+            <span class="label-text">Not in project</span>
+            <MultiChooser
+              chooserComponent={ProjectChooser}
+              bind:paramValue={params.not_in_project}
+              onChange={search}
               label="Not in project"
-              onChange={() => search()}
             />
           </div>
         {/if}

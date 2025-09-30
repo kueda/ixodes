@@ -1,7 +1,7 @@
 <script>
   import SearchChooser from './SearchChooser.svelte';
 
-  let { userId = $bindable(), onChange, label = "User" } = $props();
+  let { selectedId = $bindable(), onChange, label = "User" } = $props();
 
   const mapUserResult = (result) => {
     const user = result.user || result.record;
@@ -14,7 +14,7 @@
 </script>
 
 <SearchChooser
-  bind:selectedId={userId}
+  bind:selectedId
   {onChange}
   {label}
   source="users"

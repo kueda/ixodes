@@ -1,7 +1,7 @@
 <script>
   import SearchChooser from './SearchChooser.svelte';
 
-  let { placeId = $bindable(), onChange } = $props();
+  let { selectedId = $bindable(), onChange } = $props();
 
   const mapPlaceResult = (result) => {
     const place = result.place || result.record;
@@ -14,7 +14,7 @@
 </script>
 
 <SearchChooser
-  bind:selectedId={placeId}
+  bind:selectedId
   {onChange}
   source="places"
   mapResultFn={mapPlaceResult}

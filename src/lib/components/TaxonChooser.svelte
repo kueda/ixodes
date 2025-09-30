@@ -1,7 +1,7 @@
 <script>
   import SearchChooser from './SearchChooser.svelte';
 
-  let { taxonId = $bindable(), onChange } = $props();
+  let { selectedId = $bindable(), onChange } = $props();
 
   const mapTaxonResult = (result) => {
     const taxon = result.taxon || result.record;
@@ -14,7 +14,7 @@
 </script>
 
 <SearchChooser
-  bind:selectedId={taxonId}
+  bind:selectedId
   {onChange}
   source="taxa"
   mapResultFn={mapTaxonResult}
