@@ -18,7 +18,7 @@
   {onChange}
   source="taxa"
   mapResultFn={mapTaxonResult}
-  placeholder="Search for a taxon..."
+  placeholder="Taxon"
 >
   {#snippet thumbnail({selectedItem})}
     {#if selectedItem}

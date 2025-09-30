@@ -18,7 +18,7 @@
   {onChange}
   source="places"
   mapResultFn={mapPlaceResult}
-  placeholder="Search for a place..."
+  placeholder="Place"
 >
   {#snippet thumbnail({selectedItem})}
     {#if selectedItem}

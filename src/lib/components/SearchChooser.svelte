@@ -8,6 +8,7 @@
     source,
     mapResultFn,
     placeholder,
+    label,
     thumbnail,
     itemContent
   } = $props();
@@ -33,9 +34,10 @@
   }
 </script>
 
-<div class="flex flex-row gap-2">
-  {@render thumbnail({selectedItem: search.selectedItem})}
-  <Combobox
+<div class="label">
+  <div class="flex flex-row gap-2">
+    {@render thumbnail({selectedItem: search.selectedItem})}
+    <Combobox
     data={search.comboboxData}
     value={search.selectedValue}
     onValueChange={handleValueChange}
@@ -70,4 +72,5 @@
       </div>
     {/snippet}
   </Combobox>
+  </div>
 </div>

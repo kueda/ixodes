@@ -7,5 +7,5 @@
 @source '../node_modules/@skeletonlabs/skeleton-svelte/dist';
 
 select.select {
-  padding: 6px 12px;
+  padding: 7.5px 12px;
 }
