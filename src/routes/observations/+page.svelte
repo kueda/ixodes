@@ -30,7 +30,7 @@
   </header>
 
   <div class="flex flex-row">
-    <aside id="controls" class="grid content-start p-4 w-1/4 gap-4">
+    <aside id="controls" class="sticky top-0 self-start grid content-start p-4 w-1/4 gap-4 h-screen overflow-y-auto">
       <!-- <label class="label">
         <span class="label-text">User ID</span>
         <input class="input" type="text" name="user_id" bind:value={params.user_id} onchange={() => search()} />
