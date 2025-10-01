@@ -2,6 +2,7 @@
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, Taxon } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';
+  import TaxonName from './TaxonName.svelte';
 
   let {
     selectedId = $bindable(),
@@ -57,14 +58,7 @@
         <div class="w-12 h-12 bg-surface-200-800 rounded"></div>
       {/if}
       <div class="flex-1 items-start">
-        {#if taxon?.preferred_common_name}
-          <div class="line-clamp-1 text-ellipsis font-semibold">
-            {taxon.preferred_common_name}
-          </div>
-        {/if}
-        <div class="line-clamp-1 text-ellipsis text-sm italic">
-          {taxon?.name || item.label}
-        </div>
+        <TaxonName taxon={taxon} numLines={2} />
       </div>
     </div>
   {/snippet}

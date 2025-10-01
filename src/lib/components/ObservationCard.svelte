@@ -1,5 +1,6 @@
 <script>
   import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
+  import TaxonName from '$lib/components/TaxonName.svelte';
 
   let { observation } = $props();
 </script>
@@ -14,18 +15,10 @@
       />
     {/if}
   </header>
-  <article class="space-y-4 p-4">
-    <div>
-      {#if observation.taxon}
-        <h2 class="h7 text-ellipsis line-clamp-1">{observation.taxon.preferred_common_name}&nbsp;</h2>
-        <h3 class="h8 text-sm text-ellipsis line-clamp-1"><i>{observation.taxon.name}</i>&nbsp;</h3>
-      {:else}
-        <h2 aria-hidden class="h7">&nbsp;</h2>
-        <h3 aria-hidden="true" class="h8">&nbsp;</h3>
-      {/if}
-    </div>
+  <article class="space-y-4 p-2 h-[59px]">
+    <TaxonName taxon={observation.taxon} numLines={2} />
   </article>
-  <footer class="p-4">
+  <footer class="p-2">
     <small class="flex items-center gap-2">
       <Avatar class="size-8">
         <Avatar.Image src={observation.user.icon?.replace('thumb', 'medium')} />

@@ -1,4 +1,5 @@
 <script>
+    import TaxonName from '$lib/components/TaxonName.svelte';
   import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
 
   let { observations } = $props();
@@ -32,14 +33,12 @@
             </div>
           </td>
           <td>
-            {#if obs.taxon}
-              <div>
-                <div class="font-semibold">{obs.taxon.preferred_common_name}</div>
-                <div class="text-sm italic text-surface-600-400">{obs.taxon.name}</div>
-              </div>
-            {:else}
-              <div class="text-surface-500">Unknown</div>
-            {/if}
+            <TaxonName
+              taxon={obs.taxon}
+              numLines={2}
+              firstClass="text-ellipsis"
+              secondClass="text-ellipsis"
+            />
           </td>
           <td>
             <div class="flex items-center gap-2">
