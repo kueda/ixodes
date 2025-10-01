@@ -15,19 +15,47 @@ export function useInatSearch(source, mapResultFn) {
 
     try {
       loading = true;
-      console.log('[useInatSearch.svelte.js] query: ', query);
-      console.log('[useInatSearch.svelte.js] source: ', source);
       const response = await inatjs.search({
         q: query,
         sources: source,
         per_page: 10
       });
-      console.log('[useInatSearch.svelte.js] response', response);
 
       comboboxData = response.results.map(mapResultFn);
     } catch (e) {
       console.error("Search error:", e);
       comboboxData = [];
+    } finally {
+      loading = false;
+    }
+  }
+
+  // Loads an item by ID and populates the combobox with it. This is needed
+  // when initializing from URL hash state - we have the ID but need to fetch
+  // the full item details to display the name, photo, etc.
+  async function loadById(id) {
+    try {
+      loading = true;
+      let response;
+      if (source === 'taxa') {
+        response = await inatjs.taxa.fetch(id);
+      } else if (source === 'places') {
+        response = await inatjs.places.fetch(id);
+      } else if (source === 'projects') {
+        response = await inatjs.projects.fetch(id);
+      } else if (source === 'users') {
+        response = await inatjs.users.fetch(id);
+      }
+
+      if (response?.results?.[0]) {
+        const item = response.results[0];
+        selectedItem = item;
+        const mapped = mapResultFn({ taxon: item, record: item });
+        comboboxData = [mapped];
+        selectedValue = [mapped.value];
+      }
+    } catch (e) {
+      console.error("Error loading item by ID:", e);
     } finally {
       loading = false;
     }
@@ -73,6 +101,7 @@ export function useInatSearch(source, mapResultFn) {
     get loading() { return loading; },
     handleInputValueChange,
     handleValueChange,
-    clearSelection
+    clearSelection,
+    loadById
   };
 }

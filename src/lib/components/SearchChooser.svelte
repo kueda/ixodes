@@ -15,6 +15,14 @@
 
   const search = useInatSearch(source, mapResultFn);
 
+  // If we receive an ID but we don't yet have the actual object corresponding
+  // to that ID, we need to fetch it from the API
+  $effect(() => {
+    if (selectedId && !search.selectedItem) {
+      search.loadById(selectedId);
+    }
+  });
+
   function handleValueChange(e) {
     search.handleValueChange(e, (selected) => {
       selectedId = selected?.id ?? null;

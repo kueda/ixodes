@@ -5,6 +5,7 @@
   import ObservationCard from '$lib/components/ObservationCard.svelte';
   import ObservationTable from './ObservationTable.svelte';
   import ViewSwitcher from './ViewSwitcher.svelte';
+  import { updateHash, initializeFromHash } from './hashState.svelte.js';
 
   let response = $state({});
   let allObservations = $state([]);
@@ -15,7 +16,29 @@
   let loadingMore = $state(false);
   let hasMore = $state(true);
   let currentView = $state('cards');
+  let fieldGroupsExpanded = {};
+  let initialExpanded = $state({});
   let mainElement;
+  let isInitialized = $state(false);
+
+  function handleExpandedChange(expanded) {
+    fieldGroupsExpanded = expanded;
+  }
+
+  $effect(() => {
+    if (isInitialized) {
+      updateHash(params, currentView, fieldGroupsExpanded);
+    }
+  });
+
+  onMount(() => {
+    const hashState = initializeFromHash();
+    params = { ...params, ...hashState.params };
+    currentView = hashState.view;
+    initialExpanded = hashState.expanded;
+    isInitialized = true;
+    search();
+  });
 
   async function search() {
     try {
@@ -96,8 +119,6 @@
       loadMore();
     }
   }
-
-  onMount(search);
 </script>
 
 <div class="h-screen">
@@ -107,7 +128,12 @@
 
   <div class="flex flex-row">
     <aside class="sticky top-0 self-start grid content-start pt-4 pl-4 w-1/4 gap-4 h-screen overflow-y-auto">
-      <ObservationFilters bind:params onSearch={search} />
+      <ObservationFilters
+        bind:params
+        onSearch={search}
+        {initialExpanded}
+        onExpandedChange={handleExpandedChange}
+      />
     </aside>
 
     <main
