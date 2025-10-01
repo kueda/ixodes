@@ -4,6 +4,7 @@
   import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
   import { MessageSquare, HandHelping, Heart } from '@lucide/svelte';
   import type { Identification } from '$lib/types/inaturalist';
+  import { formatRelativeDate } from '$lib/utils/formatRelativeDate';
 
   let { observation } = $props();
 </script>
@@ -17,7 +18,7 @@
   </article>
   <footer class="flex flex-col">
     <div class="p-2 flex flex-row items-center justify-between">
-      <small class="flex shrink items-center gap-2 w-1/2">
+      <small class="flex shrink items-center gap-2">
         {#if observation.user.icon}
           <img class="w-6 h-6 rounded-full aspect-square object-cover" src={observation.user.icon?.replace('thumb', 'medium')} alt={observation.user.login} />
         {:else}
@@ -30,7 +31,9 @@
           {observation.user.login}
         </span>
       </small>
-      <small>{observation.observed_on}</small>
+      <small title={observation.time_observed_at || observation.observed_on}>
+        {formatRelativeDate(observation.time_observed_at || observation.observed_on)}
+      </small>
     </div>
     <div class="flex flex-row justify-between items-center text-xs leading-4 preset-filled-surface-200-800 rounded-b-sm overflow-hidden">
       <div class="grow p-2 grid grid-cols-2 text-center {observation.comments.length > 0 ? 'preset-filled-surface-500' : ''}">
