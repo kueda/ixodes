@@ -3,6 +3,8 @@
   import { onMount } from "svelte";
   import ObservationFilters from './ObservationFilters.svelte';
   import ObservationCard from '$lib/components/ObservationCard.svelte';
+  import ObservationTable from './ObservationTable.svelte';
+  import ViewSwitcher from './ViewSwitcher.svelte';
 
   let response = $state({});
   let allObservations = $state([]);
@@ -12,6 +14,7 @@
   let loading = $state(false);
   let loadingMore = $state(false);
   let hasMore = $state(true);
+  let currentView = $state('cards');
   let mainElement;
 
   async function search() {
@@ -23,8 +26,6 @@
       delete params.page;
       delete params.id_below;
       delete params.id_above;
-      console.log('[+page.svelte] before search params.taxon_id: ', params.taxon_id)
-      console.log('[+page.svelte] params', JSON.stringify(params))
       response = await inatjs.observations.search(params);
       const results = response.results || [];
       allObservations = results;
@@ -62,7 +63,6 @@
         nextParams.page = currentPage + 1;
       }
 
-      console.log('[+page.svelte] loadMore params', JSON.stringify(nextParams))
       const nextResponse = await inatjs.observations.search(nextParams);
 
       if (nextResponse.results && nextResponse.results.length > 0) {
@@ -112,7 +112,7 @@
 
     <main
       bind:this={mainElement}
-      class="flex flex-col p-4 w-3/4 h-screen overflow-y-auto"
+      class="flex flex-col px-4 pb-4 w-3/4 h-screen overflow-y-auto"
       onscroll={handleScroll}
     >
       <div class="sticky top-0 py-4 z-1 bg-white">
@@ -127,11 +127,15 @@
           {/if}
         </div>
       </div>
-      <div class="observations grid grid-cols-5 gap-2">
-        {#each observations as obs (obs.id)}
-          <ObservationCard observation={obs} />
-        {/each}
-      </div>
+      {#if currentView === 'cards'}
+        <div class="observations grid grid-cols-5 gap-2">
+          {#each observations as obs (obs.id)}
+            <ObservationCard observation={obs} />
+          {/each}
+        </div>
+      {:else if currentView === 'table'}
+        <ObservationTable {observations} />
+      {/if}
       {#if loadingMore}
         <div class="text-center py-4">Loading more observations...</div>
       {/if}
@@ -140,4 +144,5 @@
       {/if}
     </main>
   </div>
+  <ViewSwitcher bind:view={currentView} />
 </div>
