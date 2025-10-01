@@ -29,7 +29,7 @@
           <span class="w-6 h-6 rounded-full aspect-square object-cover preset-filled-surface-500 text-center leading-5.5">{observation.user.login[0]}</span>
         {/if}
         <span
-          class="text-ellipsis inline-block line-clamp-1"
+          class="truncate"
           title={observation.user.login}
         >
           {observation.user.login}
