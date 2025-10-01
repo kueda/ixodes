@@ -1,21 +1,16 @@
 <script lang="ts">
   import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
   import TaxonName from '$lib/components/TaxonName.svelte';
+  import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
   import { MessageSquare, HandHelping, Heart } from '@lucide/svelte';
   import type { Identification } from '$lib/types/inaturalist';
 
   let { observation } = $props();
 </script>
 
-<div class="observation card preset-filled-surface-100-900 border-surface-200-800 rounded-md border-2 divide-surface-200-800 max-w-46 divide-y">
-  <header class="overflow-hidden aspect-square bg-black">
-    {#if observation.photos.length > 0}
-      <img
-        alt={observation.species_guess}
-        src={observation.photos[0].photoUrl("medium")}
-        class="w-full h-full object-cover"
-      />
-    {/if}
+<div class="observation card preset-filled-surface-100-900 border-surface-200-800 rounded-md border-2 divide-surface-200-800 w-46 divide-y">
+  <header class="overflow-hidden h-[180px] rounded-t-sm">
+    <ObservationMediaThumbnail observation={observation} />
   </header>
   <article class="space-y-4 p-2 h-[59px]">
     <TaxonName taxon={observation.taxon} numLines={2} />

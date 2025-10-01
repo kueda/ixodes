@@ -1,5 +1,6 @@
 <script>
-    import TaxonName from '$lib/components/TaxonName.svelte';
+  import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
+  import TaxonName from '$lib/components/TaxonName.svelte';
   import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
 
   let { observations } = $props();
@@ -22,14 +23,8 @@
       {#each observations as obs (obs.id)}
         <tr>
           <td>
-            <div class="w-16 h-16 bg-black overflow-hidden rounded">
-              {#if obs.photos.length > 0}
-                <img
-                  alt={obs.species_guess}
-                  src={obs.photos[0].photoUrl("square")}
-                  class="w-full h-full object-cover"
-                />
-              {/if}
+            <div class="w-16 h-16 overflow-hidden rounded">
+              <ObservationMediaThumbnail observation={obs} smallIconClass="rounded-bl-sm" smallIconSize={12} />
             </div>
           </td>
           <td>
