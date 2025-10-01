@@ -82,6 +82,13 @@ export interface Observation {
   community_taxon_id?: number;
 }
 
+export interface Identification {
+  id: number;
+  body?: string;
+  taxon: Taxon;
+  user: User;
+}
+
 export interface SearchResult {
   taxon?: Taxon;
   place?: Place;
