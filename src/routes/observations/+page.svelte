@@ -5,20 +5,95 @@
   import ObservationCard from '$lib/components/ObservationCard.svelte';
 
   let response = $state({});
-  let observations = $derived(response.results);
-  let params = $state({});
+  let allObservations = $state([]);
+  let observationIds = new Set();
+  let observations = $derived(allObservations);
+  let params = $state({ per_page: 200 });
   let loading = $state(false);
+  let loadingMore = $state(false);
+  let hasMore = $state(true);
+  let mainElement;
 
   async function search() {
     try {
       loading = true;
+      allObservations = [];
+      observationIds.clear();
+      hasMore = true;
+      delete params.page;
+      delete params.id_below;
+      delete params.id_above;
       console.log('[+page.svelte] before search params.taxon_id: ', params.taxon_id)
       console.log('[+page.svelte] params', JSON.stringify(params))
       response = await inatjs.observations.search(params);
+      const results = response.results || [];
+      allObservations = results;
+      results.forEach(obs => observationIds.add(obs.id));
+      hasMore = results.length > 0;
     } catch ( e ) {
       alert(e.message);
     } finally {
       loading = false;
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || !hasMore || loading) return;
+
+    try {
+      loadingMore = true;
+      const lastObs = allObservations[allObservations.length - 1];
+      if (!lastObs) return;
+
+      const nextParams = { ...params };
+
+      const orderBy = params.order_by || 'id';
+      const order = params.order || 'desc';
+
+      if (orderBy === 'id' || orderBy === 'created_at') {
+        if (order === 'asc') {
+          nextParams.id_above = lastObs.id;
+        } else {
+          nextParams.id_below = lastObs.id;
+        }
+        delete nextParams.page;
+      } else {
+        const currentPage = params.page || 1;
+        nextParams.page = currentPage + 1;
+      }
+
+      console.log('[+page.svelte] loadMore params', JSON.stringify(nextParams))
+      const nextResponse = await inatjs.observations.search(nextParams);
+
+      if (nextResponse.results && nextResponse.results.length > 0) {
+        const newObservations = nextResponse.results.filter(
+          obs => !observationIds.has(obs.id)
+        );
+
+        if (newObservations.length > 0) {
+          allObservations = [...allObservations, ...newObservations];
+          newObservations.forEach(obs => observationIds.add(obs.id));
+          params = nextParams;
+        } else {
+          hasMore = false;
+        }
+      } else {
+        hasMore = false;
+      }
+    } catch (e) {
+      console.error('Error loading more observations:', e);
+    } finally {
+      loadingMore = false;
+    }
+  }
+
+  function handleScroll(e) {
+    const element = e.target;
+    const scrolledToBottom =
+      element.scrollHeight - element.scrollTop <= element.clientHeight + 500;
+
+    if (scrolledToBottom && hasMore && !loadingMore && !loading) {
+      loadMore();
     }
   }
 
@@ -35,21 +110,34 @@
       <ObservationFilters bind:params onSearch={search} />
     </aside>
 
-    <main class="flex flex-col p-4 w-3/4">
+    <main
+      bind:this={mainElement}
+      class="flex flex-col p-4 w-3/4 h-screen overflow-y-auto"
+      onscroll={handleScroll}
+    >
       <div class="sticky top-0 py-4 z-1 bg-white">
         <div id="status" class="card preset-tonal-secondary p-4">
           {#if loading}
             Loading...
           {:else}
             {(response.total_results ?? 0).toLocaleString()} observations
+            {#if loadingMore}
+              <span class="ml-2">Loading more...</span>
+            {/if}
           {/if}
         </div>
       </div>
       <div class="observations grid grid-cols-5 gap-2">
-        {#each observations as obs}
+        {#each observations as obs (obs.id)}
           <ObservationCard observation={obs} />
         {/each}
       </div>
+      {#if loadingMore}
+        <div class="text-center py-4">Loading more observations...</div>
+      {/if}
+      {#if !hasMore && observations.length > 0}
+        <div class="text-center py-4 text-surface-500">No more observations</div>
+      {/if}
     </main>
   </div>
 </div>
