@@ -7,7 +7,7 @@
   let { observation } = $props();
 </script>
 
-<div class="observation card preset-filled-surface-100-900 border-surface-200-800 rounded-md border-2 divide-surface-200-800 max-w-m10 divide-y">
+<div class="observation card preset-filled-surface-100-900 border-surface-200-800 rounded-md border-2 divide-surface-200-800 max-w-46 divide-y">
   <header class="overflow-hidden aspect-square bg-black">
     {#if observation.photos.length > 0}
       <img
@@ -28,7 +28,12 @@
         {:else}
           <span class="w-6 h-6 rounded-full aspect-square object-cover preset-filled-surface-500 text-center leading-5.5">{observation.user.login[0]}</span>
         {/if}
-        <span class="text-ellipsis inline-block line-clamp-1">{observation.user.login}</span>
+        <span
+          class="text-ellipsis inline-block line-clamp-1"
+          title={observation.user.login}
+        >
+          {observation.user.login}
+        </span>
       </small>
       <small>{observation.observed_on}</small>
     </div>

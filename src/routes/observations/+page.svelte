@@ -166,7 +166,7 @@
         </div>
       </div>
       {#if currentView === 'cards'}
-        <div class="observations grid grid-cols-5 gap-2">
+        <div class="observations flex flex-wrap gap-2">
           {#each observations as obs (obs.id)}
             <ObservationCard observation={obs} />
           {/each}
