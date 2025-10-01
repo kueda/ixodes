@@ -64,6 +64,13 @@
       {placeholder}
       {...{ class: "w-full" }}
       optionBase="text-start w-full"
+      onclick={e => {
+        if (search.selectedItem) {
+          e.stopPropagation();
+          e.preventDefault();
+          handleClear(e as MouseEvent);
+        }
+      }}
     >
       {#snippet item(item)}
         {@render itemContent({item})}
@@ -71,9 +78,7 @@
       {#snippet arrow()}
         <div class="w-5 h-5 flex items-center justify-center">
           {#if search.selectedItem}
-            <button type="button" onclick={handleClear} class="flex items-center justify-center">
-              ×
-            </button>
+            ×
           {:else}
             <svg
               xmlns="http://www.w3.org/2000/svg"
