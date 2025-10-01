@@ -1,10 +1,20 @@
-<script>
+<script lang="ts">
   import SearchChooser from './SearchChooser.svelte';
+  import type { SearchResult, User } from '$lib/types/inaturalist';
+  import type { ComboboxItem } from '$lib/types/ui';
 
-  let { selectedId = $bindable(), onChange, label = "User" } = $props();
+  let {
+    selectedId = $bindable(),
+    onChange,
+    label = "User"
+  }: {
+    selectedId?: number | null;
+    onChange?: () => void;
+    label?: string;
+  } = $props();
 
-  const mapUserResult = (result) => {
-    const user = result.user || result.record;
+  const mapUserResult = (result: SearchResult): ComboboxItem => {
+    const user = (result.user || result.record) as User;
     return {
       label: user.login,
       value: user.id.toString(),
@@ -21,7 +31,7 @@
   mapResultFn={mapUserResult}
   placeholder={label}
 >
-  {#snippet thumbnail({selectedItem})}
+  {#snippet thumbnail({selectedItem}: { selectedItem: User | null })}
     {#if selectedItem}
       {#if selectedItem.icon}
         <img
@@ -37,12 +47,13 @@
     {/if}
   {/snippet}
 
-  {#snippet itemContent({item})}
+  {#snippet itemContent({item}: { item: ComboboxItem })}
+    {@const user = item.item as User}
     <div class="flex w-full gap-2 items-center">
-      {#if item.item?.icon}
+      {#if user?.icon}
         <img
-          src={item.item.icon.replace('thumb', 'medium')}
-          alt={item.item.login}
+          src={user.icon.replace('thumb', 'medium')}
+          alt={user.login}
           class="w-12 h-12 object-cover rounded-full"
         />
       {:else}
@@ -50,11 +61,11 @@
       {/if}
       <div class="flex-1">
         <div class="line-clamp-1 text-ellipsis font-semibold">
-          {item.item?.login || item.label}
+          {user?.login || item.label}
         </div>
-        {#if item.item?.name}
+        {#if user?.name}
           <div class="line-clamp-1 text-ellipsis text-sm">
-            {item.item.name}
+            {user.name}
           </div>
         {/if}
       </div>

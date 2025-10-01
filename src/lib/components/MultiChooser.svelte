@@ -1,17 +1,34 @@
-<script>
-  let { chooserComponent, paramValue = $bindable(), onChange, ...restProps } = $props();
+<script lang="ts">
+  import type { Component } from 'svelte';
+
+  type ChooserItem = {
+    key: number;
+    id: number | null;
+  };
+
+  let {
+    ChooserComponent,
+    paramValue = $bindable(),
+    onChange,
+    ...restProps
+  }: {
+    ChooserComponent: Component;
+    paramValue?: string;
+    onChange?: () => void;
+    [key: string]: any;
+  } = $props();
 
   let nextKey = 1;
-  let items = $state([{ key: 0, id: null }]);
+  let items = $state<ChooserItem[]>([{ key: 0, id: null }]);
   let isInitialized = false;
 
   // paramValue is either a single ID or a comma-separated list of IDs, so
   // here we map that into items
   $effect(() => {
     if (!isInitialized && paramValue) {
-      const ids = paramValue.split(',').filter(id => id);
+      const ids = paramValue.split(',').filter((id: string) => id);
       if (ids.length > 0) {
-        items = ids.map((id, index) => ({ key: index, id: Number(id) }));
+        items = ids.map((id: string, index: number) => ({ key: index, id: Number(id) }));
         nextKey = ids.length;
       }
       isInitialized = true;
@@ -28,7 +45,7 @@
     items = [...items, { key: nextKey++, id: null }];
   }
 
-  function removeChooser(key) {
+  function removeChooser(key: number) {
     items = items.filter(item => item.key !== key);
     updateParam();
     onChange?.();
@@ -38,8 +55,7 @@
 {#each items as item, i (item.key)}
   <div class="flex gap-2 items-start">
     <div class="flex-1">
-      <svelte:component
-        this={chooserComponent}
+      <ChooserComponent
         bind:selectedId={item.id}
         onChange={() => {
           updateParam();

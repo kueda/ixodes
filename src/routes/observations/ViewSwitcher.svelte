@@ -1,13 +1,13 @@
-<script>
+<script lang="ts">
   import { Segment } from '@skeletonlabs/skeleton-svelte';
 
-  let { view = $bindable('cards') } = $props();
+  let { view = $bindable('cards') }: { view: string } = $props();
 </script>
 
 <div class="fixed bottom-6 right-6 z-50">
   <Segment
     value={view}
-    onValueChange={(e) => (view = e.value)}
+    onValueChange={(e: { value: string | null }) => (view = e.value || 'cards')}
     background="bg-white shadow-lg"
   >
     <Segment.Item value="cards">Cards</Segment.Item>

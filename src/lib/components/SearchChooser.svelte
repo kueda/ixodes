@@ -1,6 +1,8 @@
-<script>
+<script lang="ts">
   import { Combobox } from '@skeletonlabs/skeleton-svelte';
   import { useInatSearch } from '$lib/composables/useInatSearch.svelte.js';
+  import type { SourceType, SearchResult } from '$lib/types/inaturalist';
+  import type { ComboboxItem } from '$lib/types/ui';
 
   let {
     selectedId = $bindable(),
@@ -11,6 +13,15 @@
     label,
     thumbnail,
     itemContent
+  }: {
+    selectedId?: number | null;
+    onChange?: () => void;
+    source: SourceType;
+    mapResultFn: (result: SearchResult) => ComboboxItem;
+    placeholder?: string;
+    label?: string;
+    thumbnail: any;
+    itemContent: any;
   } = $props();
 
   const search = useInatSearch(source, mapResultFn);
@@ -23,7 +34,7 @@
     }
   });
 
-  function handleValueChange(e) {
+  function handleValueChange(e: { value: string[] }) {
     search.handleValueChange(e, (selected) => {
       selectedId = selected?.id ?? null;
       if (onChange) {
@@ -32,7 +43,7 @@
     });
   }
 
-  function handleClear(e) {
+  function handleClear(e: MouseEvent) {
     e.stopPropagation();
     search.clearSelection();
     selectedId = null;
@@ -51,7 +62,7 @@
       onValueChange={handleValueChange}
       onInputValueChange={search.handleInputValueChange}
       {placeholder}
-      class="w-full"
+      {...{ class: "w-full" }}
       optionBase="text-start w-full"
     >
       {#snippet item(item)}

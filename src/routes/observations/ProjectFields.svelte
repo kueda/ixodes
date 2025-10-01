@@ -9,7 +9,7 @@
 <FieldGroup bind:expanded expandLabel="Show other project fields" collapseLabel="Hide other project fields">
   {#snippet children()}
     <MultiChooser
-      chooserComponent={ProjectChooser}
+      ChooserComponent={ProjectChooser}
       bind:paramValue={params.project_id}
       onChange={onSearch}
       label="Project"
@@ -19,7 +19,7 @@
   {#snippet expandedContent()}
     <span class="label-text">Not in project</span>
     <MultiChooser
-      chooserComponent={ProjectChooser}
+      ChooserComponent={ProjectChooser}
       bind:paramValue={params.not_in_project}
       onChange={onSearch}
       label="Not in project"

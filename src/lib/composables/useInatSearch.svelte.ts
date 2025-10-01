@@ -1,13 +1,25 @@
 import inatjs from "inaturalistjs";
+import type {
+  SourceType,
+  Taxon,
+  Place,
+  Project,
+  User,
+  SearchResult,
+  ApiResponse
+} from '$lib/types/inaturalist';
+import type { ComboboxItem } from '$lib/types/ui';
 
-export function useInatSearch(source, mapResultFn) {
-  let comboboxData = $state([]);
-  let selectedValue = $state([]);
-  let selectedItem = $state(null);
+type MapResultFn = (result: SearchResult) => ComboboxItem;
+
+export function useInatSearch(source: SourceType, mapResultFn: MapResultFn) {
+  let comboboxData = $state<ComboboxItem[]>([]);
+  let selectedValue = $state<string[]>([]);
+  let selectedItem = $state<Taxon | Place | Project | User | null>(null);
   let loading = $state(false);
-  let debounceTimer;
+  let debounceTimer: ReturnType<typeof setTimeout>;
 
-  async function search(query) {
+  async function search(query: string) {
     if (!query || !query.trim()) {
       comboboxData = [];
       return;
@@ -19,7 +31,7 @@ export function useInatSearch(source, mapResultFn) {
         q: query,
         sources: source,
         per_page: 10
-      });
+      }) as ApiResponse<SearchResult>;
 
       comboboxData = response.results.map(mapResultFn);
     } catch (e) {
@@ -33,24 +45,24 @@ export function useInatSearch(source, mapResultFn) {
   // Loads an item by ID and populates the combobox with it. This is needed
   // when initializing from URL hash state - we have the ID but need to fetch
   // the full item details to display the name, photo, etc.
-  async function loadById(id) {
+  async function loadById(id: number | string) {
     try {
       loading = true;
-      let response;
+      let response: ApiResponse<Taxon | Place | Project | User> | undefined;
       if (source === 'taxa') {
-        response = await inatjs.taxa.fetch(id);
+        response = await inatjs.taxa.fetch(id) as ApiResponse<Taxon>;
       } else if (source === 'places') {
-        response = await inatjs.places.fetch(id);
+        response = await inatjs.places.fetch(id) as ApiResponse<Place>;
       } else if (source === 'projects') {
-        response = await inatjs.projects.fetch(id);
+        response = await inatjs.projects.fetch(id) as ApiResponse<Project>;
       } else if (source === 'users') {
-        response = await inatjs.users.fetch(id);
+        response = await inatjs.users.fetch(id) as ApiResponse<User>;
       }
 
       if (response?.results?.[0]) {
         const item = response.results[0];
         selectedItem = item;
-        const mapped = mapResultFn({ taxon: item, record: item });
+        const mapped = mapResultFn({ taxon: item as Taxon, record: item });
         comboboxData = [mapped];
         selectedValue = [mapped.value];
       }
@@ -61,7 +73,7 @@ export function useInatSearch(source, mapResultFn) {
     }
   }
 
-  function handleInputValueChange(e) {
+  function handleInputValueChange(e: { inputValue: string }) {
     const query = e.inputValue;
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
@@ -69,7 +81,10 @@ export function useInatSearch(source, mapResultFn) {
     }, 300);
   }
 
-  function handleValueChange(e, onChangeFn) {
+  function handleValueChange(
+    e: { value: string[] },
+    onChangeFn?: (item: Taxon | Place | Project | User | null) => void
+  ) {
     selectedValue = e.value;
     if (e.value.length > 0) {
       const selected = comboboxData.find(item => item.value === e.value[0]);

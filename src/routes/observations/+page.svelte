@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import inatjs from "inaturalistjs";
   import { onMount } from "svelte";
   import ObservationFilters from './ObservationFilters.svelte';
@@ -6,22 +6,33 @@
   import ObservationTable from './ObservationTable.svelte';
   import ViewSwitcher from './ViewSwitcher.svelte';
   import { updateHash, initializeFromHash } from './hashState.svelte.js';
+  import type { ApiResponse, Observation } from '$lib/types/inaturalist';
 
-  let response = $state({});
-  let allObservations = $state([]);
-  let observationIds = new Set();
+  type ObservationParams = {
+    per_page?: number;
+    page?: number;
+    id_below?: number;
+    id_above?: number;
+    order_by?: string;
+    order?: string;
+    [key: string]: unknown;
+  };
+
+  let response = $state<Partial<ApiResponse<Observation>>>({});
+  let allObservations = $state<Observation[]>([]);
+  let observationIds = new Set<number>();
   let observations = $derived(allObservations);
-  let params = $state({ per_page: 200 });
+  let params = $state<ObservationParams>({ per_page: 200 });
   let loading = $state(false);
   let loadingMore = $state(false);
   let hasMore = $state(true);
   let currentView = $state('cards');
-  let fieldGroupsExpanded = {};
-  let initialExpanded = $state({});
-  let mainElement;
+  let fieldGroupsExpanded: Record<string, boolean> = {};
+  let initialExpanded = $state<Record<string, boolean>>({});
+  let mainElement: HTMLElement;
   let isInitialized = $state(false);
 
-  function handleExpandedChange(expanded) {
+  function handleExpandedChange(expanded: Record<string, boolean>) {
     fieldGroupsExpanded = expanded;
   }
 
@@ -54,8 +65,9 @@
       allObservations = results;
       results.forEach(obs => observationIds.add(obs.id));
       hasMore = results.length > 0;
-    } catch ( e ) {
-      alert(e.message);
+    } catch (e) {
+      const error = e as Error;
+      alert(error.message);
     } finally {
       loading = false;
     }
@@ -90,12 +102,12 @@
 
       if (nextResponse.results && nextResponse.results.length > 0) {
         const newObservations = nextResponse.results.filter(
-          obs => !observationIds.has(obs.id)
+          (obs: Observation) => !observationIds.has(obs.id)
         );
 
         if (newObservations.length > 0) {
           allObservations = [...allObservations, ...newObservations];
-          newObservations.forEach(obs => observationIds.add(obs.id));
+          newObservations.forEach((obs: Observation) => observationIds.add(obs.id));
           params = nextParams;
         } else {
           hasMore = false;
@@ -110,8 +122,8 @@
     }
   }
 
-  function handleScroll(e) {
-    const element = e.target;
+  function handleScroll(e: Event) {
+    const element = e.target as HTMLElement;
     const scrolledToBottom =
       element.scrollHeight - element.scrollTop <= element.clientHeight + 500;
 

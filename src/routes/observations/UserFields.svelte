@@ -9,7 +9,7 @@
 <FieldGroup bind:expanded expandLabel="Show other user fields" collapseLabel="Hide other user fields">
   {#snippet children()}
     <MultiChooser
-      chooserComponent={UserChooser}
+      ChooserComponent={UserChooser}
       bind:paramValue={params.user_id}
       onChange={onSearch}
       label="Observer"
@@ -19,7 +19,7 @@
   {#snippet expandedContent()}
     <span class="label-text">Identifier</span>
     <MultiChooser
-      chooserComponent={UserChooser}
+      ChooserComponent={UserChooser}
       bind:paramValue={params.ident_user_id}
       onChange={onSearch}
       label="Identifier"

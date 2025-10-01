@@ -1,10 +1,20 @@
-<script>
+<script lang="ts">
   import SearchChooser from './SearchChooser.svelte';
+  import type { SearchResult, Project } from '$lib/types/inaturalist';
+  import type { ComboboxItem } from '$lib/types/ui';
 
-  let { selectedId = $bindable(), onChange, label = "Project" } = $props();
+  let {
+    selectedId = $bindable(),
+    onChange,
+    label = "Project"
+  }: {
+    selectedId?: number | null;
+    onChange?: () => void;
+    label?: string;
+  } = $props();
 
-  const mapProjectResult = (result) => {
-    const project = result.project || result.record;
+  const mapProjectResult = (result: SearchResult): ComboboxItem => {
+    const project = (result.project || result.record) as Project;
     return {
       label: project.title,
       value: project.id.toString(),
@@ -21,7 +31,7 @@
   mapResultFn={mapProjectResult}
   placeholder={label}
 >
-  {#snippet thumbnail({selectedItem})}
+  {#snippet thumbnail({selectedItem}: { selectedItem: Project | null })}
     {#if selectedItem}
       {#if selectedItem.icon}
         <img
@@ -37,12 +47,13 @@
     {/if}
   {/snippet}
 
-  {#snippet itemContent({item})}
+  {#snippet itemContent({item}: { item: ComboboxItem })}
+    {@const project = item.item as Project}
     <div class="flex w-full gap-2 items-center">
-      {#if item.item?.icon}
+      {#if project?.icon}
         <img
-          src={item.item.icon}
-          alt={item.item.title}
+          src={project.icon}
+          alt={project.title}
           class="w-12 h-12 object-cover rounded"
         />
       {:else}
@@ -50,11 +61,11 @@
       {/if}
       <div class="flex-1">
         <div class="line-clamp-1 text-ellipsis font-semibold">
-          {item.item?.title || item.label}
+          {project?.title || item.label}
         </div>
-        {#if item.item?.place_name}
+        {#if project?.project_type}
           <div class="line-clamp-1 text-ellipsis text-sm">
-            {item.item.place_name}
+            {project.project_type}
           </div>
         {/if}
       </div>

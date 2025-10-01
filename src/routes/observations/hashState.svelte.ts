@@ -1,7 +1,10 @@
-export function parseHashParams() {
+type HashParams = Record<string, string>;
+type FieldGroupsExpanded = Record<string, boolean>;
+
+export function parseHashParams(): HashParams {
   const hash = window.location.hash.slice(1);
   if (!hash) return {};
-  const parsed = {};
+  const parsed: HashParams = {};
   hash.split('&').forEach(part => {
     const [key, value] = part.split('=');
     if (key && value !== undefined) {
@@ -11,8 +14,12 @@ export function parseHashParams() {
   return parsed;
 }
 
-export function updateHash(params, currentView, fieldGroupsExpanded) {
-  const hashParams = { ...params };
+export function updateHash(
+  params: Record<string, unknown>,
+  currentView: string,
+  fieldGroupsExpanded: FieldGroupsExpanded
+): void {
+  const hashParams: Record<string, unknown> = { ...params };
   delete hashParams.per_page;
   delete hashParams.page;
   delete hashParams.id_below;
@@ -30,18 +37,22 @@ export function updateHash(params, currentView, fieldGroupsExpanded) {
 
   const hashString = Object.keys(hashParams)
     .filter(key => hashParams[key] != null && hashParams[key] !== '')
-    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(hashParams[key])}`)
+    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(hashParams[key]))}`)
     .join('&');
 
   window.location.hash = hashString;
 }
 
-export function initializeFromHash() {
+export function initializeFromHash(): {
+  params: HashParams;
+  view: string;
+  expanded: FieldGroupsExpanded;
+} {
   const hashParams = parseHashParams();
   const result = {
-    params: {},
+    params: {} as HashParams,
     view: 'cards',
-    expanded: {}
+    expanded: {} as FieldGroupsExpanded
   };
 
   if (hashParams._view) {

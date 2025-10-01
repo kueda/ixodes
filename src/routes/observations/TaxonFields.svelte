@@ -9,7 +9,7 @@
 <FieldGroup bind:expanded expandLabel="Show other taxon fields" collapseLabel="Hide other taxon fields">
   {#snippet children()}
     <MultiChooser
-      chooserComponent={TaxonChooser}
+      ChooserComponent={TaxonChooser}
       bind:paramValue={params.taxon_id}
       onChange={onSearch}
     />

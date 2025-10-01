@@ -9,7 +9,7 @@
 <FieldGroup bind:expanded expandLabel="Show other place fields" collapseLabel="Hide other place fields">
   {#snippet children()}
     <MultiChooser
-      chooserComponent={PlaceChooser}
+      ChooserComponent={PlaceChooser}
       bind:paramValue={params.place_id}
       onChange={onSearch}
     />
