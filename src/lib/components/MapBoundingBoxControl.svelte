@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type maplibregl from 'maplibre-gl';
-  import { X, VectorSquare } from '@lucide/svelte';
+  import { X, VectorSquare, Pencil } from '@lucide/svelte';
 
   // Helper to convert Lucide icon to SVG string
   function createIconImage(svgString: string): Promise<HTMLImageElement> {
@@ -599,18 +599,22 @@
 <div class="flex flex-col gap-2">
   <button
     type="button"
-    class="btn preset-filled-surface-50-950 shadow-lg"
-    class:preset-filled-primary-50-950={isDrawingMode}
+    class="btn {isDrawingMode ? 'preset-filled-surface-950-50' : 'preset-filled-surface-50-950'} shadow-lg relative"
     onclick={toggleDrawingMode}
     title={isDrawingMode ? 'Cancel drawing' : 'Draw bounding box'}
   >
+    {#if isDrawingMode}
+      <span class="badge-icon preset-filled-surface-50-950 absolute -right-2 -top-2 z-10 p-1">
+        <Pencil size={10} />
+      </span>
+    {/if}
     <VectorSquare size={20} />
   </button>
 
   {#if currentBounds}
     <button
       type="button"
-      class="btn preset-filled-surface-50-950 shadow-lg"
+      class="btn preset-filled-secondary-50-950 shadow-lg"
       onclick={handleClear}
       title="Clear bounding box"
     >
