@@ -41,6 +41,13 @@
         }
       : null
   );
+  let totalBounds = $state<{
+    swlat: number;
+    swlng: number;
+    nelat: number;
+    nelng: number;
+  } | null>(null);
+  let userHasInteracted = $state(false);
 
   onMount(() => {
     map = new maplibregl.Map({
@@ -73,6 +80,21 @@
 
     map.on('click', handleMapClick);
     map.on('mousemove', handleMouseMove);
+
+    // Track user interactions (pan/zoom)
+    map.on('movestart', (e: maplibregl.MapMouseEvent) => {
+      // Only mark as interacted if the movement was user-initiated
+      if (e.originalEvent) {
+        userHasInteracted = true;
+      }
+    });
+
+    map.on('zoomstart', (e: maplibregl.MapMouseEvent) => {
+      // Only mark as interacted if the zoom was user-initiated
+      if (e.originalEvent) {
+        userHasInteracted = true;
+      }
+    });
 
     return () => {
       if (map) {
@@ -218,10 +240,49 @@
     // Watch params changes - stringify to ensure reactivity on property mutations
     JSON.stringify(params);
 
+    // Reset user interaction flag when params change
+    userHasInteracted = false;
+
+    // Fetch total bounds for auto-zoom
+    async function fetchTotalBounds() {
+      try {
+        const boundsParams = { ...params, per_page: 0, return_bounds: true };
+        const response = await inatjs.observations.search(boundsParams);
+        if (response.total_bounds) {
+          totalBounds = response.total_bounds;
+        } else {
+          totalBounds = null;
+        }
+      } catch (error) {
+        console.error('Error fetching total bounds:', error);
+        totalBounds = null;
+      }
+    }
+    fetchTotalBounds();
+
     // Brittle, but not sure how else to to update the tile layer at the right time
     setTimeout(() => {
       updateTileLayer();
     }, 100)
+  });
+
+  $effect(() => {
+    // Auto-zoom to fit total bounds when they change (unless user has interacted)
+    if (!map || !totalBounds || userHasInteracted) return;
+
+    const { swlat, swlng, nelat, nelng } = currentBounds || totalBounds;
+
+    // Fit the map to the bounds with some padding
+    map.fitBounds(
+      [
+        [swlng, swlat],
+        [nelng, nelat]
+      ],
+      {
+        padding: 50,
+        maxZoom: 12
+      }
+    );
   });
 </script>
 
