@@ -4,9 +4,11 @@
   import ObservationFilters from './ObservationFilters.svelte';
   import ObservationCard from '$lib/components/ObservationCard.svelte';
   import ObservationTable from './ObservationTable.svelte';
+  import ObservationMap from './ObservationMap.svelte';
   import ViewSwitcher from './ViewSwitcher.svelte';
   import { updateHash, initializeFromHash } from './hashState.svelte.js';
   import type { ApiResponse, Observation } from '$lib/types/inaturalist';
+    import { slide } from "svelte/transition";
 
   type ObservationParams = {
     per_page?: number;
@@ -31,6 +33,7 @@
   let initialExpanded = $state<Record<string, boolean>>({});
   let mainElement: HTMLElement;
   let isInitialized = $state(false);
+  let isUpdatingHash = false;
 
   function handleExpandedChange(expanded: Record<string, boolean>) {
     fieldGroupsExpanded = expanded;
@@ -38,9 +41,26 @@
 
   $effect(() => {
     if (isInitialized) {
+      isUpdatingHash = true;
       updateHash(params, currentView, fieldGroupsExpanded);
+      // Reset flag in next tick to allow hashchange event to be ignored
+      queueMicrotask(() => {
+        isUpdatingHash = false;
+      });
     }
   });
+
+  function handleHashChange() {
+    // Ignore hash changes that we just made ourselves
+    if (isUpdatingHash) return;
+
+    const hashState = initializeFromHash();
+    // Replace params entirely with hash state, keeping only per_page
+    params = { per_page: params.per_page, ...hashState.params };
+    currentView = hashState.view;
+    fieldGroupsExpanded = { ...fieldGroupsExpanded, ...hashState.expanded };
+    search();
+  }
 
   onMount(() => {
     const hashState = initializeFromHash();
@@ -49,6 +69,12 @@
     initialExpanded = hashState.expanded;
     isInitialized = true;
     search();
+
+    window.addEventListener('hashchange', handleHashChange);
+
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+    };
   });
 
   async function search() {
@@ -74,7 +100,7 @@
   }
 
   async function loadMore() {
-    if (loadingMore || !hasMore || loading) return;
+    if (loadingMore || !hasMore || loading || currentView === 'map') return;
 
     try {
       loadingMore = true;
@@ -124,22 +150,40 @@
 
   function handleScroll(e: Event) {
     const element = e.target as HTMLElement;
-    const scrolledToBottom =
-      element.scrollHeight - element.scrollTop <= element.clientHeight + 500;
+    const scrolledToBottom = (
+      element.scrollHeight - element.scrollTop <= element.clientHeight + 500
+    );
 
     if (scrolledToBottom && hasMore && !loadingMore && !loading) {
       loadMore();
     }
   }
+
+  function handleBoundingBoxChange(
+    bounds: { nelat: number; nelng: number; swlat: number; swlng: number } | null
+  ) {
+    if (bounds) {
+      params.nelat = bounds.nelat;
+      params.nelng = bounds.nelng;
+      params.swlat = bounds.swlat;
+      params.swlng = bounds.swlng;
+    } else {
+      delete params.nelat;
+      delete params.nelng;
+      delete params.swlat;
+      delete params.swlng;
+    }
+    search();
+  }
 </script>
 
-<div class="h-screen">
-  <header class="p-4 shrink">
+<div class="h-screen flex flex-col">
+  <header class="p-4">
     <h1 class="h1">Observations</h1>
   </header>
 
-  <div class="flex flex-row">
-    <aside class="sticky top-0 self-start grid content-start pt-4 pl-4 w-1/4 gap-4 h-screen overflow-y-auto">
+  <div class="flex flex-row grow overflow-hidden">
+    <aside class="sticky top-0 self-start grid content-start pt-4 pl-4 w-1/4 gap-4 overflow-y-auto">
       <ObservationFilters
         bind:params
         onSearch={search}
@@ -150,37 +194,43 @@
 
     <main
       bind:this={mainElement}
-      class="flex flex-col px-4 pb-4 w-3/4 h-screen overflow-y-auto"
+      class="flex flex-col px-4 pb-4 w-3/4 overflow-y-auto relative"
       onscroll={handleScroll}
     >
-      <div class="sticky top-0 py-4 z-1 bg-white">
-        <div id="status" class="card preset-tonal-secondary p-4">
+      {#if currentView === 'cards'}
+        <div class="observations flex flex-wrap gap-2 mb-20">
+          {#each observations as obs (obs.id)}
+            <ObservationCard observation={obs} headerClass="h-[180px]" />
+          {/each}
+        </div>
+      {:else if currentView === 'table'}
+        <ObservationTable {observations} />
+      {:else if currentView === 'map'}
+        <div class="h-full">
+          <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
+        </div>
+      {/if}
+      {#if !hasMore && observations.length > 0}
+        <div class="text-center py-4 text-surface-500">No more observations</div>
+      {/if}
+
+      <div class="fixed bottom-10 translate-4 z-50">
+        <div id="status" class="card preset-tonal-secondary p-3.5 shadow-lg">
           {#if loading}
             Loading...
           {:else}
             {(response.total_results ?? 0).toLocaleString()} observations
             {#if loadingMore}
-              <span class="ml-2">Loading more...</span>
+              <span class="ml-2">Loading...</span>
             {/if}
           {/if}
         </div>
       </div>
-      {#if currentView === 'cards'}
-        <div class="observations flex flex-wrap gap-2">
-          {#each observations as obs (obs.id)}
-            <ObservationCard observation={obs} />
-          {/each}
-        </div>
-      {:else if currentView === 'table'}
-        <ObservationTable {observations} />
-      {/if}
-      {#if loadingMore}
-        <div class="text-center py-4">Loading more observations...</div>
-      {/if}
-      {#if !hasMore && observations.length > 0}
-        <div class="text-center py-4 text-surface-500">No more observations</div>
-      {/if}
+
+      <div class="fixed bottom-6 right-6 z-50">
+        <ViewSwitcher bind:view={currentView} />
+      </div>
     </main>
   </div>
-  <ViewSwitcher bind:view={currentView} />
+  
 </div>

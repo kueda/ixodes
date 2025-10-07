@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { User as UserIcon } from '@lucide/svelte';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, User } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';
@@ -8,7 +9,7 @@
     onChange,
     label = "User"
   }: {
-    selectedId?: number | null;
+    selectedId?: number | string | null;
     onChange?: () => void;
     label?: string;
   } = $props();
@@ -40,10 +41,14 @@
           class="aspect-square h-9 object-cover rounded-full"
         />
       {:else}
-        <div class="aspect-square h-9 bg-surface-200-800 rounded-full"></div>
+        <div class="h-9 rounded-full aspect-square bg-surface-500 flex items-center justify-center text-primary-contrast-500">
+          <UserIcon size={16} />
+        </div>
       {/if}
     {:else}
-      <div class="aspect-square h-9 bg-surface-200-800 rounded-full"></div>
+      <div class="h-9 rounded-full aspect-square bg-surface-200-800 flex items-center justify-center text-primary-contrast-200">
+          <UserIcon size={16} />
+        </div>
     {/if}
   {/snippet}
 
@@ -54,10 +59,13 @@
         <img
           src={user.icon.replace('thumb', 'medium')}
           alt={user.login}
-          class="w-12 h-12 object-cover rounded-full"
+          class="h-9 rounded-full aspect-square object-cover"
         />
       {:else}
-        <div class="w-12 h-12 bg-surface-200-800 rounded-full"></div>
+        <!-- <div class="w-12 h-12 bg-surface-200-800 rounded-full"></div> -->
+        <div class="h-9 rounded-full aspect-square bg-surface-200-800 flex items-center justify-center text-primary-contrast-200">
+          <UserIcon size={16} />
+        </div>
       {/if}
       <div class="flex-1">
         <div class="line-clamp-1 text-ellipsis font-semibold">

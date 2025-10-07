@@ -8,11 +8,16 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"check": "svelte-check --tsconfig ./tsconfig.json",
+		"lint": "eslint .",
 		"prepare": "svelte-kit sync || echo ''",
-		"test": "vitest run"
+		"test": "vitest run",
+		"test:unit": "vitest run",
+		"test:e2e": "playwright test",
+		"test:e2e:ui": "playwright test --ui"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.36.0",
+		"@playwright/test": "^1.56.0",
 		"@skeletonlabs/skeleton": "^3.2.2",
 		"@skeletonlabs/skeleton-svelte": "^1.5.2",
 		"@sveltejs/adapter-auto": "^6.0.0",
@@ -32,6 +37,7 @@
 		"vitest": "^3.2.4"
 	},
 	"dependencies": {
-		"@lucide/svelte": "^0.544.0"
+		"@lucide/svelte": "^0.544.0",
+		"maplibre-gl": "^5.8.0"
 	}
 }

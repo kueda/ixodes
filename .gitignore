@@ -24,6 +24,9 @@ vite.config.ts.timestamp-*
 
 # Claude
 .claude*
+CLAUDE.md
 
 # Playwright
 .playwright*
+playwright-report
+test-results

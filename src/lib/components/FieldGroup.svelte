@@ -24,7 +24,7 @@
   {/if}
 
   {#if expandedContent}
-    <button type="button" class="btn btn-sm" onclick={toggle}>
+    <button type="button" class="btn btn-sm {expanded ? 'preset-filled-secondary-50-950' : ''}" onclick={toggle}>
       {expanded ? `- ${collapseLabel}` : `+ ${expandLabel}`}
     </button>
   {/if}

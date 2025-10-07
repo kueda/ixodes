@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Leaf } from '@lucide/svelte';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, Taxon } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';
@@ -15,7 +16,7 @@
   const mapTaxonResult = (result: SearchResult): ComboboxItem => {
     const taxon = (result.taxon || result.record) as Taxon;
     return {
-      label: taxon.preferred_common_name || taxon.name,
+      label: `${taxon.preferred_common_name || taxon.name} (${taxon.preferred_common_name ? taxon.name : taxon.iconic_taxon_name})`,
       value: taxon.id.toString(),
       item: taxon
     };
@@ -38,10 +39,14 @@
           class="aspect-square h-9 object-cover rounded"
         />
       {:else}
-        <div class="aspect-square h-9 bg-surface-200-800 rounded"></div>
+        <div class="aspect-square h-9 bg-surface-500 rounded flex items-center justify-center text-primary-contrast-500">
+          <Leaf size={16} />
+        </div>
       {/if}
     {:else}
-      <div class="aspect-square h-9 bg-surface-200-800 rounded"></div>
+      <div class="aspect-square h-9 bg-surface-200-800 rounded flex items-center justify-center text-primary-contrast-200">
+        <Leaf size={16} />
+      </div>
     {/if}
   {/snippet}
 

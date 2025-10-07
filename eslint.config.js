@@ -6,7 +6,7 @@ import tsparser from "@typescript-eslint/parser";
 
 export default defineConfig([
   {
-    ignores: [".svelte-kit/**"]
+    ignores: [".svelte-kit/**", "playwright.config.ts"]
   },
   {
     files: ["**/*.{js,mjs,cjs}"],
@@ -41,7 +41,8 @@ export default defineConfig([
       }
     },
     rules: {
-      ...tseslint.configs.recommended.rules
+      ...tseslint.configs.recommended.rules,
+      "@typescript-eslint/no-explicit-any": "error"
     }
   }
 ]);

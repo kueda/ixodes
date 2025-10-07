@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PackageSearch } from '@lucide/svelte';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, Project } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';
@@ -40,10 +41,14 @@
           class="aspect-square h-9 object-cover rounded"
         />
       {:else}
-        <div class="aspect-square h-9 bg-surface-200-800 rounded"></div>
+        <div class="aspect-square h-9 bg-surface-500 rounded flex items-center justify-center text-primary-contrast-500">
+          <PackageSearch size={16} />
+        </div>
       {/if}
     {:else}
-      <div class="aspect-square h-9 bg-surface-200-800 rounded"></div>
+      <div class="aspect-square h-9 bg-surface-200-800 rounded flex items-center justify-center text-primary-contrast-200">
+        <PackageSearch size={16} />
+      </div>
     {/if}
   {/snippet}
 
@@ -57,7 +62,9 @@
           class="w-12 h-12 object-cover rounded"
         />
       {:else}
-        <div class="w-12 h-12 bg-surface-200-800 rounded"></div>
+        <div class="aspect-square h-9 bg-surface-200-800 rounded flex items-center justify-center text-primary-contrast-200">
+          <PackageSearch size={16} />
+        </div>
       {/if}
       <div class="flex-1">
         <div class="line-clamp-1 text-ellipsis font-semibold">

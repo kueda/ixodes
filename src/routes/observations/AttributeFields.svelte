@@ -11,7 +11,7 @@
       <span class="label-text">Quality Grade</span>
       <div class="flex gap-4">
         <label class="flex items-center gap-1">
-          <input type="radio" class="radio" bind:group={params.quality_grade} value="" onchange={onSearch} />
+          <input type="radio" class="radio" bind:group={params.quality_grade} value={undefined} onchange={onSearch} />
           <span class="text-ellipsis line-clamp-1">Any</span>
         </label>
         <label class="flex items-center gap-1">

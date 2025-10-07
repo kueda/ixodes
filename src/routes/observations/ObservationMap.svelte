@@ -1,0 +1,277 @@
+<script lang="ts">
+  import { onMount, mount } from 'svelte';
+  import maplibregl from 'maplibre-gl';
+  import 'maplibre-gl/dist/maplibre-gl.css';
+  import inatjs from 'inaturalistjs';
+  import ObservationCard from '$lib/components/ObservationCard.svelte';
+  import MapBoundingBoxControl from '$lib/components/MapBoundingBoxControl.svelte';
+  import {
+    latLngToTileCoord,
+    getUtfGridData,
+    getUtfGridObservationAtPoint,
+    getUtfGridCellCenter
+  } from '$lib/utils/mapHelper';
+  import type { Observation } from '$lib/types/inaturalist';
+
+  let {
+    params = {},
+    onBoundingBoxChange
+  }: {
+    params: Record<string, unknown>;
+    onBoundingBoxChange?: (bounds: {
+      nelat: number;
+      nelng: number;
+      swlat: number;
+      swlng: number;
+    } | null) => void;
+  } = $props();
+
+  let mapContainer: HTMLDivElement;
+  let map = $state<maplibregl.Map | null>(null);
+  let popup: maplibregl.Popup;
+  let gridCache = new Map<string, any>();
+  let mouseMoveTimeout: number | null = null;
+  let currentBounds = $derived(
+    params.nelat && params.nelng && params.swlat && params.swlng
+      ? {
+          nelat: Number(params.nelat),
+          nelng: Number(params.nelng),
+          swlat: Number(params.swlat),
+          swlng: Number(params.swlng)
+        }
+      : null
+  );
+
+  onMount(() => {
+    map = new maplibregl.Map({
+      container: mapContainer,
+      style: {
+        version: 8,
+        sources: {
+          'osm': {
+            type: 'raster',
+            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+            tileSize: 256,
+            attribution: '© OpenStreetMap contributors'
+          }
+        },
+        layers: [
+          {
+            id: 'osm',
+            type: 'raster',
+            source: 'osm'
+          }
+        ]
+      },
+      center: [0, 20],
+      zoom: 1
+    });
+
+    map.on('load', () => {
+      updateTileLayer();
+    });
+
+    map.on('click', handleMapClick);
+    map.on('mousemove', handleMouseMove);
+
+    return () => {
+      if (map) {
+        map.remove();
+      }
+    };
+  });
+
+  function handleBoundsChange(
+    bounds: { nelat: number; nelng: number; swlat: number; swlng: number }
+  ) {
+    if (onBoundingBoxChange) {
+      onBoundingBoxChange(bounds);
+    }
+  }
+
+  function handleBoundsClear() {
+    if (onBoundingBoxChange) {
+      onBoundingBoxChange(null);
+    }
+  }
+
+  function buildQueryParams() {
+    const queryParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (
+        value !== undefined &&
+        value !== null &&
+        key !== 'per_page' &&
+        key !== 'page' &&
+        key !== 'id_below' &&
+        key !== 'id_above' &&
+        key !== 'order' &&
+        key !== 'order_by'
+      ) {
+        queryParams.append(key, String(value));
+      }
+    });
+    return queryParams.toString();
+  }
+
+  function updateTileLayer() {
+    if (!map) return;
+
+    const queryString = buildQueryParams();
+    const tileUrl = `https://tiles.inaturalist.org/v1/grid/{z}/{x}/{y}.png?${queryString}`;
+
+    // Clear grid cache when params change
+    gridCache.clear();
+
+    if (map.getSource('inat-observations')) {
+      map.removeLayer('inat-observations');
+      map.removeSource('inat-observations');
+    }
+
+    map.addSource('inat-observations', {
+      type: 'raster',
+      tiles: [tileUrl],
+      tileSize: 256,
+    });
+
+    map.addLayer({
+      id: 'inat-observations',
+      type: 'raster',
+      source: 'inat-observations',
+      paint: {
+        'raster-opacity': 0.8,
+      },
+    });
+  }
+
+  async function handleMapClick(e: maplibregl.MapMouseEvent) {
+    if (!map) return;
+
+    const zoom = Math.floor(map.getZoom());
+    const lng = e.lngLat.lng;
+    const lat = e.lngLat.lat;
+
+    const tileX = Math.floor((lng + 180) / 360 * Math.pow(2, zoom));
+    const tileY = Math.floor(
+      (1 - Math.log(Math.tan(lat * Math.PI / 180) +
+      1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * Math.pow(2, zoom)
+    );
+
+    const gridData = await getUtfGridData(zoom, tileX, tileY, gridCache, buildQueryParams());
+    const obsData = getUtfGridObservationAtPoint(lng, lat, zoom, gridData);
+
+    if (obsData && obsData.id) {
+      const cellCenter = getUtfGridCellCenter(lng, lat, zoom, gridData);
+
+      try {
+        const response = await inatjs.observations.fetch([obsData.id]);
+        const observation: Observation = response.results[0];
+
+        if (observation) {
+          if (popup) {
+            popup.remove();
+          }
+
+          const popupContainer = document.createElement('div');
+
+          popup = new maplibregl.Popup({ maxWidth: '400px' })
+            .setLngLat(cellCenter || e.lngLat)
+            .setDOMContent(popupContainer)
+            .addTo(map);
+
+          mount(ObservationCard, {
+            target: popupContainer,
+            props: {
+              observation,
+              layout: 'horizontal',
+              headerClass: 'w-32 h-32'
+            }
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching observation:', error);
+      }
+    }
+  }
+
+  function handleMouseMove(e: maplibregl.MapMouseEvent) {
+    if (mouseMoveTimeout) {
+      clearTimeout(mouseMoveTimeout);
+    }
+
+    mouseMoveTimeout = window.setTimeout(async () => {
+      if (!map) return;
+
+      const zoom = Math.floor(map.getZoom());
+      const lng = e.lngLat.lng;
+      const lat = e.lngLat.lat;
+
+      const {mTilePositionX: tileX, mTilePositionY: tileY} = latLngToTileCoord(lat, lng, zoom);
+      const gridData = await getUtfGridData(zoom, tileX, tileY, gridCache, buildQueryParams());
+      const obsData = getUtfGridObservationAtPoint(lng, lat, zoom, gridData);
+
+      map.getCanvas().style.cursor = obsData ? 'pointer' : '';
+    }, 10);
+  }
+
+  $effect(() => {
+    // Watch params changes - stringify to ensure reactivity on property mutations
+    JSON.stringify(params);
+
+    // Brittle, but not sure how else to to update the tile layer at the right time
+    setTimeout(() => {
+      updateTileLayer();
+    }, 100)
+  });
+</script>
+
+<style>
+  :global(.maplibregl-popup-close-button) {
+    padding: 10px;
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 20px;
+    height: 20px;
+    border-radius: 100px;
+    display: flex;
+    align-items: center;
+    align-content: center;
+    justify-content: center;
+    background-color: var(--color-surface-200-800);
+    color: var(--color-surface-filled);
+  }
+
+  :global(.maplibregl-popup-content) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+  }
+
+  :global(.maplibregl-popup-anchor-bottom  .maplibregl-popup-tip),
+  :global(.maplibregl-popup-anchor-top  .maplibregl-popup-tip),
+  :global(.maplibregl-popup-anchor-top-left  .maplibregl-popup-tip),
+  :global(.maplibregl-popup-anchor-top-right  .maplibregl-popup-tip),
+  :global(.maplibregl-popup-anchor-bottom-left  .maplibregl-popup-tip),
+  :global(.maplibregl-popup-anchor-bottom-right  .maplibregl-popup-tip) {
+    border-top-color: var(--color-surface-200-800);
+    border-bottom-color: var(--color-surface-200-800);
+  }
+</style>
+
+<div class="relative w-full h-full">
+  <div bind:this={mapContainer} class="w-full h-full"></div>
+
+  {#if map}
+    <div class="absolute top-4 right-4">
+      <MapBoundingBoxControl
+        bind:map
+        bind:currentBounds
+        onBoundsChange={handleBoundsChange}
+        onClear={handleBoundsClear}
+      />
+    </div>
+  {/if}
+</div>
+

@@ -14,7 +14,7 @@
     thumbnail,
     itemContent
   }: {
-    selectedId?: number | null;
+    selectedId?: number | string | null;
     onChange?: () => void;
     source: SourceType;
     mapResultFn: (result: SearchResult) => ComboboxItem;
