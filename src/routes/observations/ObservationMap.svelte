@@ -48,6 +48,8 @@
     nelng: number;
   } | null>(null);
   let userHasInteracted = $state(false);
+  let previousParamsStr = $state<string>('');
+  let previousTotalBoundsStr = $state<string>('');
 
   onMount(() => {
     map = new maplibregl.Map({
@@ -76,6 +78,10 @@
 
     map.on('load', () => {
       updateTileLayer();
+      // Resize map after load to ensure it matches container size
+      setTimeout(() => {
+        map?.resize();
+      }, 100);
     });
 
     map.on('click', handleMapClick);
@@ -238,37 +244,47 @@
 
   $effect(() => {
     // Watch params changes - stringify to ensure reactivity on property mutations
-    JSON.stringify(params);
+    const currentParamsStr = JSON.stringify(params);
 
-    // Reset user interaction flag when params change
-    userHasInteracted = false;
+    // Only reset user interaction and fetch bounds if params actually changed
+    if (currentParamsStr !== previousParamsStr) {
+      previousParamsStr = currentParamsStr;
 
-    // Fetch total bounds for auto-zoom
-    async function fetchTotalBounds() {
-      try {
-        const boundsParams = { ...params, per_page: 0, return_bounds: true };
-        const response = await inatjs.observations.search(boundsParams);
-        if (response.total_bounds) {
-          totalBounds = response.total_bounds;
-        } else {
+      // Reset user interaction flag when params change
+      userHasInteracted = false;
+
+      // Fetch total bounds for auto-zoom
+      async function fetchTotalBounds() {
+        try {
+          const boundsParams = { ...params, per_page: 0, return_bounds: true };
+          const response = await inatjs.observations.search(boundsParams);
+          if (response.total_bounds) {
+            totalBounds = response.total_bounds;
+          } else {
+            totalBounds = null;
+          }
+        } catch (error) {
+          console.error('Error fetching total bounds:', error);
           totalBounds = null;
         }
-      } catch (error) {
-        console.error('Error fetching total bounds:', error);
-        totalBounds = null;
       }
-    }
-    fetchTotalBounds();
+      fetchTotalBounds();
 
-    // Brittle, but not sure how else to to update the tile layer at the right time
-    setTimeout(() => {
-      updateTileLayer();
-    }, 100)
+      // Brittle, but not sure how else to to update the tile layer at the right time
+      setTimeout(() => {
+        updateTileLayer();
+      }, 100)
+    }
   });
 
   $effect(() => {
     // Auto-zoom to fit total bounds when they change (unless user has interacted)
     if (!map || !totalBounds || userHasInteracted) return;
+
+    // Only zoom if totalBounds actually changed
+    const currentTotalBoundsStr = JSON.stringify(totalBounds);
+    if (currentTotalBoundsStr === previousTotalBoundsStr) return;
+    previousTotalBoundsStr = currentTotalBoundsStr;
 
     const { swlat, swlng, nelat, nelng } = currentBounds || totalBounds;
 

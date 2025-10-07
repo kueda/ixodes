@@ -55,11 +55,22 @@
     if (isUpdatingHash) return;
 
     const hashState = initializeFromHash();
+
+    // Check if params actually changed (not just view or expanded state)
+    const oldParamsStr = JSON.stringify(params);
+    const newParams = { per_page: params.per_page, ...hashState.params };
+    const newParamsStr = JSON.stringify(newParams);
+    const paramsChanged = oldParamsStr !== newParamsStr;
+
     // Replace params entirely with hash state, keeping only per_page
-    params = { per_page: params.per_page, ...hashState.params };
+    params = newParams;
     currentView = hashState.view;
     fieldGroupsExpanded = { ...fieldGroupsExpanded, ...hashState.expanded };
-    search();
+
+    // Only search if params actually changed
+    if (paramsChanged) {
+      search();
+    }
   }
 
   onMount(() => {
@@ -194,25 +205,40 @@
 
     <main
       bind:this={mainElement}
-      class="flex flex-col px-4 pb-4 w-3/4 overflow-y-auto relative"
-      onscroll={handleScroll}
+      class="flex flex-col px-4 pb-4 w-3/4 relative overflow-hidden"
     >
-      {#if currentView === 'cards'}
+      <!-- Cards view -->
+      <div
+        class="absolute inset-0 px-4 pb-4 overflow-y-auto"
+        class:hidden={currentView !== 'cards'}
+        onscroll={handleScroll}
+      >
         <div class="observations flex flex-wrap gap-2 mb-20">
           {#each observations as obs (obs.id)}
             <ObservationCard observation={obs} headerClass="h-[180px]" />
           {/each}
         </div>
-      {:else if currentView === 'table'}
+        {#if !hasMore && observations.length > 0}
+          <div class="text-center py-4 text-surface-500">No more observations</div>
+        {/if}
+      </div>
+
+      <!-- Table view -->
+      <div
+        class="absolute inset-0 px-4 pb-4 overflow-y-auto"
+        class:hidden={currentView !== 'table'}
+        onscroll={handleScroll}
+      >
         <ObservationTable {observations} />
-      {:else if currentView === 'map'}
-        <div class="h-full">
-          <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
-        </div>
-      {/if}
-      {#if !hasMore && observations.length > 0}
-        <div class="text-center py-4 text-surface-500">No more observations</div>
-      {/if}
+        {#if !hasMore && observations.length > 0}
+          <div class="text-center py-4 text-surface-500">No more observations</div>
+        {/if}
+      </div>
+
+      <!-- Map view -->
+      <div class="absolute inset-0 px-4 pb-4" class:hidden={currentView !== 'map'}>
+        <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
+      </div>
 
       <div class="fixed bottom-10 translate-4 z-50">
         <div id="status" class="card preset-tonal-secondary p-3.5 shadow-lg">
