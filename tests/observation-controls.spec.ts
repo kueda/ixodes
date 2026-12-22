@@ -200,3 +200,44 @@ test('filters are behind a button on a phone', async ({ page }) => {
   await expect(page.locator('.observation')).toBeVisible();
   await expect(taxonInput(page)).toBeHidden();
 });
+
+const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+
+for (const width of [320, 360, 430]) {
+  test(`shows two cards across at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await mockApi(page);
+    await page.route('**api.inaturalist.org/v1/observations?**', route => route.fulfill({
+      json: {
+        total_results: 3,
+        results: [1, 2, 3].map(id => ({
+          id, taxon: { ...mallard, preferred_common_name: 'A Duck With an Unusually Long Name' },
+          user: { id: 1, login: 'someone_with_a_long_name', icon: pixel },
+          photos: [], sounds: [],
+          comments: Array(12).fill({}), votes: Array(12).fill({}),
+          identifications: Array(12).fill({}), quality_grade: 'needs_id',
+          observed_on: '2015-10-15', created_at: '2015-10-15T12:00:00Z'
+        }))
+      }
+    }));
+    await page.goto('/observations');
+    const cards = page.locator('.observation');
+    await expect(cards).toHaveCount(3);
+    const [first, second, third] = await Promise.all(
+      [0, 1, 2].map(async i => (await cards.nth(i).boundingBox())!)
+    );
+    expect(second.y).toBe(first.y);
+    expect(third.y).toBeGreaterThan(first.y);
+    // The same space on both sides
+    expect(Math.abs(width - (second.x + second.width) - first.x)).toBeLessThanOrEqual(1);
+    const cutOff = await cards.first().locator('footer > a > div').evaluateAll(cells => (
+      cells.filter(cell => cell.scrollWidth > cell.clientWidth).length
+    ));
+    expect(cutOff).toBe(0);
+    // Long usernames get cut off instead of the avatar or the date
+    const avatar = (await cards.first().locator('footer img').boundingBox())!;
+    expect(avatar.width).toBe(avatar.height);
+    const date = cards.first().getByTitle('2015-10-15');
+    expect(await date.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+}

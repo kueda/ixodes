@@ -245,9 +245,12 @@
         class:hidden={currentView !== 'cards'}
         onscroll={handleScroll}
       >
-        <div class="observations flex flex-wrap gap-2 mb-20">
+        <div
+          class="observations mb-20 flex flex-wrap gap-2 max-md:grid
+            max-md:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]"
+        >
           {#each observations as obs (obs.id)}
-            <ObservationCard observation={obs} headerClass="h-[180px]" />
+            <ObservationCard observation={obs} headerClass="md:h-[180px]" />
           {/each}
         </div>
         {#if !hasMore && observations.length > 0}
