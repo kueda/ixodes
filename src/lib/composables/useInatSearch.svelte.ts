@@ -12,7 +12,7 @@ import type { ComboboxItem } from '$lib/types/ui';
 
 type MapResultFn = (result: SearchResult) => ComboboxItem;
 
-export function useInatSearch(source: SourceType, mapResultFn: MapResultFn) {
+export function useInatSearch(getSource: () => SourceType, mapResultFn: MapResultFn) {
   let comboboxData = $state<ComboboxItem[]>([]);
   let selectedValue = $state<string[]>([]);
   let selectedItem = $state<Taxon | Place | Project | User | null>(null);
@@ -29,7 +29,7 @@ export function useInatSearch(source: SourceType, mapResultFn: MapResultFn) {
       loading = true;
       const response = await inatjs.search({
         q: query,
-        sources: source,
+        sources: getSource(),
         per_page: 10
       }) as ApiResponse<SearchResult>;
 
@@ -48,6 +48,7 @@ export function useInatSearch(source: SourceType, mapResultFn: MapResultFn) {
   async function loadById(id: number | string) {
     try {
       loading = true;
+      const source = getSource();
       let response: ApiResponse<Taxon | Place | Project | User> | undefined;
       if (source === 'taxa') {
         response = await inatjs.taxa.fetch(id) as ApiResponse<Taxon>;

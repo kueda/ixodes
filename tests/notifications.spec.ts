@@ -91,6 +91,22 @@ test('collapses by user and by observation', async ({ page }) => {
   await expect(rows(page).first()).toContainText('1 comment and 1 fave from user123 and user456');
 });
 
+test('restyles the name when a refresh brings in a taxon', async ({ page }) => {
+  let taxon: object | null = null;
+  await mockInat(page, { updates: [update(5, 3, 'ActsAsVotable::Vote', 103)] });
+  await page.route('**api.inaturalist.org/v1/observations/**', route => route.fulfill({
+    json: { total_results: 1, results: [{ ...observations[2], taxon }] }
+  }));
+  await page.goto('/notifications?by=observation');
+  await expect(rows(page).first()).toContainText('Unknown');
+
+  taxon = { id: 3, name: 'Anas acuta', preferred_common_name: 'Pintail', rank: 'species' };
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(rows(page).first()).toContainText('Pintail');
+  // The scientific name is smaller when it's below a common name
+  await expect(rows(page).first().getByText('Anas acuta')).toHaveCSS('font-size', '12px');
+});
+
 const duck = {
   id: 4, name: 'Anas', preferred_common_name: 'Dabbling Ducks', rank: 'genus', rank_level: 20,
   ancestor_ids: [1, 4]

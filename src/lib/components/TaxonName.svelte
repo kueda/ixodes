@@ -10,27 +10,25 @@
     sciFirst = false
   } = $props();
 
-  if (numLines > 1 && taxon?.preferred_common_name) {
-    firstClass += " line-clamp-1";
-    secondClass += " text-xs line-clamp-1";
-  }
-
-  if (numLines > 0) {
-    className += ` line-clamp-${numLines}`;
-  }
+  let isTwoLines = $derived(numLines > 1 && !!taxon?.preferred_common_name);
+  let firstLineClass = $derived(isTwoLines ? `${firstClass} line-clamp-1` : firstClass);
+  let secondLineClass = $derived(
+    isTwoLines ? `${secondClass} text-xs line-clamp-1` : secondClass
+  );
+  let wrapperClass = $derived(numLines > 0 ? `${className} line-clamp-${numLines}` : className);
 </script>
 
-<div class={className}>
+<div class={wrapperClass}>
   {#if taxon}
     {#if taxon.preferred_common_name && taxon.preferred_common_name.length > 0}
-      <div class={firstClass}>
+      <div class={firstLineClass}>
         {#if sciFirst}
           <ScientificName {taxon} />
         {:else}
           {taxon.preferred_common_name}
         {/if}
       </div>
-      <div class={secondClass}>
+      <div class={secondLineClass}>
         {#if sciFirst}
           {taxon.preferred_common_name}
         {:else}
@@ -38,11 +36,11 @@
         {/if}
       </div>
     {:else}
-      <div class={firstClass}>
+      <div class={firstLineClass}>
         <ScientificName {taxon} />
       </div>
     {/if}
   {:else if numLines > 1}
-    <div class={firstClass}>Unknown</div>
+    <div class={firstLineClass}>Unknown</div>
   {/if}
 </div>

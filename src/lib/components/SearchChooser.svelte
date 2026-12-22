@@ -25,7 +25,7 @@
     itemContent: any;
   } = $props();
 
-  const search = useInatSearch(source, mapResultFn);
+  const search = useInatSearch(() => source, result => mapResultFn(result));
   const collection = $derived(useListCollection({ items: search.comboboxData }));
 
   // If we receive an ID but we don't yet have the actual object corresponding
