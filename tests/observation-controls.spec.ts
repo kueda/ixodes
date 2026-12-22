@@ -10,7 +10,7 @@ const gadwall = {
 };
 
 /** Mocks the API and records the taxon_id of every observation search */
-async function mockApi(page: Page) {
+async function mockApi(page: Page, total = 1) {
   const taxonIds: (string | null)[] = [];
   await page.route('**api.inaturalist.org/v1/observations?**', route => {
     const query = new URL(route.request().url()).searchParams;
@@ -18,7 +18,7 @@ async function mockApi(page: Page) {
     if (!query.has('return_bounds')) taxonIds.push(query.get('taxon_id') || null);
     return route.fulfill({
       json: {
-        total_results: 1,
+        total_results: total,
         results: [{
           id: 1, taxon: mallard, user: { id: 1, login: 'user1', icon: null }, photos: [],
           sounds: [], comments: [], votes: [], identifications: [], quality_grade: 'research',
@@ -147,4 +147,56 @@ test('menus can be set and put back to their default', async ({ page }) => {
   await page.goto('/observations#order_by=votes&order=asc');
   await page.reload();
   await expect(orderBy.locator('option:checked')).toHaveText('Votes');
+});
+
+/** How far past its right edge the filters go */
+const filterOverflow = (page: Page) => page.locator('aside').evaluate(aside => (
+  aside.scrollWidth - aside.clientWidth
+));
+
+for (const width of [768, 1000, 1280]) {
+  test(`filters fit beside observations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await mockApi(page, 406392457);
+    await page.goto('/observations');
+    await expect(page.locator('.observation')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filters' })).toBeHidden();
+    await expect(taxonInput(page)).toBeVisible();
+    expect(await filterOverflow(page)).toBe(0);
+
+    // The count and the view switcher both float at the bottom
+    await expect(page.locator('#status')).toContainText('406,392,457');
+    const count = (await page.locator('#status').boundingBox())!;
+    const switcher = (await page.getByRole('radiogroup').boundingBox())!;
+    expect(
+      count.x + count.width <= switcher.x || count.y + count.height <= switcher.y
+    ).toBe(true);
+
+    await page.getByRole('button', { name: '+ Show other date fields' }).click();
+    await page.getByRole('button', { name: '+ Show other attribute fields' }).click();
+    expect(await filterOverflow(page)).toBe(0);
+  });
+}
+
+test('filters are behind a button on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const taxonIds = await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toBeVisible();
+  await expect(taxonInput(page)).toBeHidden();
+  await expect(page.getByText('1 observations').locator('visible=true')).toHaveCount(1);
+
+  const button = page.getByRole('button', { name: 'Filters' });
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.observation')).toBeHidden();
+  expect(await filterOverflow(page)).toBe(0);
+  await taxonInput(page).pressSequentially('duck');
+  await options(page).filter({ hasText: 'Gadwall' }).click();
+  await expect.poll(() => taxonIds.at(-1)).toBe('6933');
+
+  await button.click();
+  await expect(page.locator('.observation')).toBeVisible();
+  await expect(taxonInput(page)).toBeHidden();
 });

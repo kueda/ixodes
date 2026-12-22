@@ -1,5 +1,6 @@
 <script lang="ts">
   import inatjs from "inaturalistjs";
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { onMount } from "svelte";
   import ObservationFilters from './ObservationFilters.svelte';
   import ObservationCard from '$lib/components/ObservationCard.svelte';
@@ -33,6 +34,8 @@
   let initialExpanded = $state<Record<string, boolean>>({});
   let mainElement: HTMLElement;
   let isInitialized = $state(false);
+  // Only matters on small screens, where there isn't room for the filters and the observations
+  let showFilters = $state(false);
   let isUpdatingHash = false;
 
   function handleExpandedChange(expanded: Record<string, boolean>) {
@@ -188,12 +191,42 @@
   }
 </script>
 
+{#snippet status()}
+  {#if loading}
+    Loading...
+  {:else}
+    {(response.total_results ?? 0).toLocaleString()} observations
+    {#if loadingMore}
+      <span class="ml-2">Loading...</span>
+    {/if}
+  {/if}
+{/snippet}
+
 <div class="h-[calc(100dvh-var(--header-height))] flex flex-col">
   <!-- The site header shows which page this is -->
   <h1 class="sr-only">Observations</h1>
 
+  <div class="flex items-center justify-between gap-4 px-4 pt-3 text-sm md:hidden">
+    <button
+      type="button"
+      class="btn btn-sm {showFilters ? 'preset-filled' : 'preset-tonal'}"
+      aria-expanded={showFilters}
+      aria-controls="observation-filters"
+      onclick={() => (showFilters = !showFilters)}
+    >
+      <SlidersHorizontal />
+      Filters
+    </button>
+    <span>{@render status()}</span>
+  </div>
+
   <div class="flex flex-row grow overflow-hidden">
-    <aside class="sticky top-0 self-start grid content-start pt-4 pl-4 w-1/4 gap-4 overflow-y-auto">
+    <!-- Any narrower than w-80 and the fields don't fit -->
+    <aside
+      id="observation-filters"
+      class="grid content-start gap-4 overflow-y-auto p-4 max-md:w-full md:w-80 md:shrink-0 md:pr-0
+        xl:w-1/4 {showFilters ? '' : 'max-md:hidden'}"
+    >
       <ObservationFilters
         bind:params
         onSearch={search}
@@ -204,7 +237,7 @@
 
     <main
       bind:this={mainElement}
-      class="flex flex-col px-4 pb-4 w-3/4 relative overflow-hidden"
+      class="relative min-w-0 grow overflow-hidden {showFilters ? 'max-md:hidden' : ''}"
     >
       <!-- Cards view -->
       <div
@@ -239,16 +272,9 @@
         <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
       </div>
 
-      <div class="fixed bottom-10 translate-4 z-50">
+      <div class="fixed bottom-10 translate-4 z-50 max-md:hidden max-lg:bottom-26">
         <div id="status" class="card preset-tonal-secondary p-3.5 shadow-lg">
-          {#if loading}
-            Loading...
-          {:else}
-            {(response.total_results ?? 0).toLocaleString()} observations
-            {#if loadingMore}
-              <span class="ml-2">Loading...</span>
-            {/if}
-          {/if}
+          {@render status()}
         </div>
       </div>
 
