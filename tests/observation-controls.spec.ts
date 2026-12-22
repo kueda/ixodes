@@ -41,6 +41,10 @@ async function mockApi(page: Page) {
 
 const taxonInput = (page: Page) => page.getByPlaceholder('Taxon');
 const options = (page: Page) => page.getByRole('listbox').getByRole('option');
+const menu = (page: Page, label: string) => (
+  // Not getByLabel, which counts the text of the options as part of the label
+  page.locator('label', { has: page.locator(`.label-text:text-is("${label}")`) }).locator('select')
+);
 const viewButton = (page: Page, name: string) => page.locator('main label', { hasText: name });
 
 test.describe('Search chooser', () => {
@@ -105,4 +109,42 @@ test('switches views', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked();
   await viewButton(page, 'Cards').click();
   await expect(page.locator('.observation')).toBeVisible();
+});
+
+test('menus keep showing their default when other settings change', async ({ page }) => {
+  const taxonIds = await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toHaveCount(1);
+  await page.getByRole('button', { name: '+ Show other taxon fields' }).click();
+  const selected = (label: string) => menu(page, label).locator('option:checked');
+  await expect(selected('Order by')).toHaveText('Default');
+
+  await viewButton(page, 'Table').click();
+  await expect(page).toHaveURL(/_view=table/);
+  await taxonInput(page).pressSequentially('duck');
+  await options(page).filter({ hasText: 'Gadwall' }).click();
+  await expect.poll(() => taxonIds.at(-1)).toBe('6933');
+  await expect(page.locator('table tbody tr')).toHaveCount(1);
+  await expect(selected('Order by')).toHaveText('Default');
+  await expect(selected('Order')).toHaveText('Default');
+  for (const select of await page.locator('aside select').all()) {
+    await expect(select.locator('option:checked')).toHaveText(/Default|Any/);
+  }
+});
+
+test('menus can be set and put back to their default', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toHaveCount(1);
+  const orderBy = menu(page, 'Order by');
+  await orderBy.selectOption('Votes');
+  await expect(page).toHaveURL(/order_by=votes/);
+  await expect(orderBy.locator('option:checked')).toHaveText('Votes');
+  await orderBy.selectOption('Default');
+  await expect(page).not.toHaveURL(/order_by/);
+  await expect(orderBy.locator('option:checked')).toHaveText('Default');
+
+  await page.goto('/observations#order_by=votes&order=asc');
+  await page.reload();
+  await expect(orderBy.locator('option:checked')).toHaveText('Votes');
 });

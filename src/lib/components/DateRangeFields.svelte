@@ -30,7 +30,7 @@
   <label class="label">
     <span class="label-text">Month</span>
     <select class="select" bind:value={month} onchange={onSearch}>
-      <option value="">Any</option>
+      <option value={undefined}>Any</option>
       <option value="1">January</option>
       <option value="2">February</option>
       <option value="3">March</option>

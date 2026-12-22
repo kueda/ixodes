@@ -19,7 +19,7 @@
     <label class="label">
       <span class="label-text">Iconic Taxon</span>
       <select class="select" bind:value={params.iconic_taxa} onchange={onSearch}>
-        <option value="">Any</option>
+        <option value={undefined}>Any</option>
         <option value="Amphibia">Amphibians</option>
         <option value="Animalia">Animals</option>
         <option value="Arachnida">Arachnids</option>
@@ -40,7 +40,7 @@
       <label class="label">
         <span class="label-text">Highest rank</span>
         <select class="select" bind:value={params.hrank} onchange={onSearch}>
-          <option value="">Any</option>
+          <option value={undefined}>Any</option>
           <option value="kingdom">Kingdom</option>
           <option value="phylum">Phylum</option>
           <option value="class">Class</option>
@@ -55,7 +55,7 @@
       <label class="label">
         <span class="label-text">Lowest rank</span>
         <select class="select" bind:value={params.lrank} onchange={onSearch}>
-          <option value="">Any</option>
+          <option value={undefined}>Any</option>
           <option value="kingdom">Kingdom</option>
           <option value="phylum">Phylum</option>
           <option value="class">Class</option>
@@ -71,7 +71,7 @@
     <label class="label">
       <span class="label-text">Exact rank</span>
       <select class="select" bind:value={params.rank} onchange={onSearch}>
-        <option value="">Any</option>
+        <option value={undefined}>Any</option>
         <option value="kingdom">Kingdom</option>
         <option value="phylum">Phylum</option>
         <option value="class">Class</option>

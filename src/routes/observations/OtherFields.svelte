@@ -10,7 +10,7 @@
       <label class="label">
         <span class="label-text">Order by</span>
         <select class="select" bind:value={params.order_by} onchange={onSearch}>
-          <option value="">Default</option>
+          <option value={undefined}>Default</option>
           <option value="created_at">Created</option>
           <option value="observed_on">Observed</option>
           <option value="species_guess">Species</option>
@@ -22,7 +22,7 @@
       <label class="label">
         <span class="label-text">Order</span>
         <select class="select" bind:value={params.order} onchange={onSearch}>
-          <option value="">Default</option>
+          <option value={undefined}>Default</option>
           <option value="desc">Descending</option>
           <option value="asc">Ascending</option>
         </select>
@@ -46,7 +46,7 @@
     <label class="label">
       <span class="label-text">Identifications</span>
       <select class="select" bind:value={params.identifications} onchange={onSearch}>
-        <option value="">Any</option>
+        <option value={undefined}>Any</option>
         <option value="most_agree">Most agree</option>
         <option value="some_agree">Some agree</option>
         <option value="most_disagree">Most disagree</option>
