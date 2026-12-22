@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 // Mock observation data generator
 function generateMockObservations(startId: number, count: number) {
@@ -34,10 +34,15 @@ function generateMockObservations(startId: number, count: number) {
   };
 }
 
+// All views are rendered at once and scroll separately, so find the one that's showing
+function visibleScroller(page: Page) {
+  return page.locator('main > .overflow-y-auto:visible');
+}
+
 // Helper function to verify scrollability and perform natural scrolling
-async function verifyScrollabilityAndScroll(mainElement: Locator) {
-  // Verify that main element is actually scrollable (has overflow)
-  const scrollInfo = await mainElement.evaluate((el) => {
+async function verifyScrollabilityAndScroll(scroller: Locator) {
+  // Verify that the element is actually scrollable (has overflow)
+  const scrollInfo = await scroller.evaluate((el) => {
     const computed = window.getComputedStyle(el);
     return {
       overflowY: computed.overflowY,
@@ -53,16 +58,16 @@ async function verifyScrollabilityAndScroll(mainElement: Locator) {
   expect(scrollInfo.overflowY).toBe('auto');
 
   // Use mouse wheel to scroll naturally (more realistic than setting scrollTop)
-  await mainElement.hover();
+  await scroller.hover();
 
   // Scroll to bottom by repeatedly wheeling
   for (let i = 0; i < 10; i++) {
-    await mainElement.page().mouse.wheel(0, 1000);
-    await mainElement.page().waitForTimeout(100);
+    await scroller.page().mouse.wheel(0, 1000);
+    await scroller.page().waitForTimeout(100);
   }
 
   // Wait for more observations to load
-  await mainElement.page().waitForTimeout(1500);
+  await scroller.page().waitForTimeout(1500);
 }
 
 test.describe('Infinite Scroll', () => {
@@ -118,9 +123,9 @@ test.describe('Infinite Scroll', () => {
     const initialCount = await page.locator('.observation').count();
     expect(initialCount).toBe(20); // Should have loaded 20 mock observations
 
-    // Get the main scrollable element and verify scrollability
-    const mainElement = page.locator('main');
-    await verifyScrollabilityAndScroll(mainElement);
+    // Get the scrollable element and verify scrollability
+    const scroller = visibleScroller(page);
+    await verifyScrollabilityAndScroll(scroller);
 
     // Count observations after scrolling
     const finalCount = await page.locator('.observation').count();
@@ -132,7 +137,7 @@ test.describe('Infinite Scroll', () => {
   test('loads more observations when scrolling in table view', async ({ page }) => {
     // Switch to table view - look for the table view button
     const viewSwitcher = page.locator('.fixed.bottom-6.right-6');
-    await viewSwitcher.locator('label.btn').nth(1).click();
+    await viewSwitcher.locator('label', { hasText: 'Table' }).click();
 
     // Wait for table to be visible
     await page.waitForSelector('table tbody tr', { timeout: 5000 });
@@ -141,9 +146,9 @@ test.describe('Infinite Scroll', () => {
     const initialCount = await page.locator('table tbody tr').count();
     expect(initialCount).toBe(20); // Should have loaded 20 mock observations
 
-    // Get the main scrollable element and verify scrollability
-    const mainElement = page.locator('main');
-    await verifyScrollabilityAndScroll(mainElement);
+    // Get the scrollable element and verify scrollability
+    const scroller = visibleScroller(page);
+    await verifyScrollabilityAndScroll(scroller);
 
     // Count rows after scrolling
     const finalCount = await page.locator('table tbody tr').count();
@@ -153,17 +158,17 @@ test.describe('Infinite Scroll', () => {
   });
 
   test('shows "No more observations" when reaching the end', async ({ page }) => {
-    const mainElement = page.locator('main');
+    const scroller = visibleScroller(page);
 
     // Scroll multiple times to exhaust the mock data
     for (let i = 0; i < 5; i++) {
-      await mainElement.evaluate((el) => {
+      await scroller.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
       await page.waitForTimeout(1000);
     }
 
     // Should see "No more observations" message
-    await expect(page.locator('text=No more observations')).toBeVisible({ timeout: 5000 });
+    await expect(visibleScroller(page).getByText('No more observations')).toBeVisible({ timeout: 5000 });
   });
 });
