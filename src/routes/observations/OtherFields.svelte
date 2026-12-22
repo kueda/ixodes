@@ -11,10 +11,13 @@
         <span class="label-text">Order by</span>
         <select class="select" bind:value={params.order_by} onchange={onSearch}>
           <option value={undefined}>Default</option>
-          <option value="created_at">Created</option>
-          <option value="observed_on">Observed</option>
+          <option value="created_at">Date added</option>
+          <option value="observed_on">Date observed</option>
+          <option value="updated_at">Date updated</option>
           <option value="species_guess">Species</option>
           <option value="votes">Votes</option>
+          <option value="geo_score">Geomodel score</option>
+          <option value="random">Random</option>
           <option value="id">ID</option>
         </select>
       </label>

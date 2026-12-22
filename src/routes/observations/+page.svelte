@@ -14,6 +14,7 @@
     filterQuery,
     parseHashParams
   } from './hashState.svelte.js';
+  import { toApiParams } from '$lib/utils/observationParams';
   import type { ApiResponse, Observation } from '$lib/types/inaturalist';
     import { slide } from "svelte/transition";
 
@@ -116,7 +117,7 @@
       delete params.page;
       delete params.id_below;
       delete params.id_above;
-      response = await inatjs.observations.search(params);
+      response = await inatjs.observations.search(toApiParams(params));
       const results = response.results || [];
       allObservations = results;
       results.forEach(obs => observationIds.add(obs.id));
@@ -154,7 +155,7 @@
         nextParams.page = currentPage + 1;
       }
 
-      const nextResponse = await inatjs.observations.search(nextParams);
+      const nextResponse = await inatjs.observations.search(toApiParams(nextParams));
 
       if (nextResponse.results && nextResponse.results.length > 0) {
         const newObservations = nextResponse.results.filter(

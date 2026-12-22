@@ -3,13 +3,43 @@
   import DateRangeFields from '$lib/components/DateRangeFields.svelte';
 
   let { params = $bindable(), onSearch, expanded = $bindable(false) } = $props();
+
+  // These would contradict each other, so whichever was set last wins
+  const EXACT_PARAMS = ['observed_on', 'd1', 'd2'];
+
+  function handleRecentChange() {
+    if (params.observed_within) EXACT_PARAMS.forEach(param => delete params[param]);
+    onSearch();
+  }
+
+  function handleExactChange() {
+    if (EXACT_PARAMS.some(param => params[param])) delete params.observed_within;
+    onSearch();
+  }
 </script>
 
 <FieldGroup bind:expanded expandLabel="Show other date fields" collapseLabel="Hide other date fields">
   {#snippet children()}
     <label class="label">
+      <span class="label-text">Recently observed</span>
+      <select class="select" bind:value={params.observed_within} onchange={handleRecentChange}>
+        <option value={undefined}>Any time</option>
+        <option value="7">Last 7 days</option>
+        <option value="14">Last 2 weeks</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="365">Last 365 days</option>
+      </select>
+    </label>
+
+    <label class="label">
       <span class="label-text">Observed on</span>
-      <input type="date" class="input" bind:value={params.observed_on} onchange={onSearch} />
+      <input
+        type="date"
+        class="input"
+        bind:value={params.observed_on}
+        onchange={handleExactChange}
+      />
     </label>
   {/snippet}
 
@@ -23,7 +53,7 @@
           bind:day={params.day}
           bind:month={params.month}
           bind:year={params.year}
-          {onSearch}
+          onSearch={handleExactChange}
         />
       </div>
 

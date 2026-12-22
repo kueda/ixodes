@@ -5,6 +5,7 @@
   import inatjs from 'inaturalistjs';
   import ObservationCard from '$lib/components/ObservationCard.svelte';
   import MapBoundingBoxControl from '$lib/components/MapBoundingBoxControl.svelte';
+  import { toApiParams } from '$lib/utils/observationParams';
   import {
     latLngToTileCoord,
     getUtfGridData,
@@ -125,7 +126,7 @@
 
   function buildQueryParams() {
     const queryParams = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
+    Object.entries(toApiParams(params)).forEach(([key, value]) => {
       if (
         value !== undefined &&
         value !== null &&
@@ -256,7 +257,7 @@
       // Fetch total bounds for auto-zoom
       async function fetchTotalBounds() {
         try {
-          const boundsParams = { ...params, per_page: 0, return_bounds: true };
+          const boundsParams = { ...toApiParams(params), per_page: 0, return_bounds: true };
           const response = await inatjs.observations.search(boundsParams);
           if (response.total_bounds) {
             totalBounds = response.total_bounds;
