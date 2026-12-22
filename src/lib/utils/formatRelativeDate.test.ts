@@ -26,6 +26,11 @@ describe('formatRelativeDate', () => {
     expect(formatRelativeDate(date)).toBe('30s');
   });
 
+  it('should not go below zero for dates in the future', () => {
+    const date = new Date('2025-10-01T12:40:00Z');
+    expect(formatRelativeDate(date)).toBe('0s');
+  });
+
   it('should format minutes ago', () => {
     const date = new Date('2025-10-01T11:55:00Z');
     expect(formatRelativeDate(date)).toBe('5m');

@@ -12,7 +12,8 @@ export function formatRelativeDate(dateInput: string | Date | null | undefined):
     return 'No date';
   }
   const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
+  // Cameras with the wrong time or time zone can put observations in the future
+  const diffMs = Math.max(0, now.getTime() - date.getTime());
   const diffSec = Math.floor(diffMs / 1000);
   const diffMin = Math.floor(diffSec / 60);
   const diffHour = Math.floor(diffMin / 60);
