@@ -1,3 +1,11 @@
+<script lang="ts" module>
+  import { createRateLimiter, runQueue } from '$lib/utils/runQueue';
+
+  // iNat asks API clients to stay at or below 60 requests per minute, and throttles them above 100.
+  // This is shared so that leaving the page and coming back doesn't start the count over.
+  const limiter = createRateLimiter(60, 60_000);
+</script>
+
 <script lang="ts">
   import inatjs from 'inaturalistjs';
   import ScientificName from '$lib/components/ScientificName.svelte';
@@ -17,14 +25,15 @@
     type Outcome
   } from '$lib/utils/notifications';
   import { speciesOf } from '$lib/utils/taxonomy';
-  import { runQueue } from '$lib/utils/runQueue';
   import AttentionRow from './AttentionRow.svelte';
   import NotificationRow from './NotificationRow.svelte';
 
   // The most observations iNat will return at once
   const MAX_OBSERVATIONS = 200;
-  // iNat asks API clients to stay around 60 requests per minute
-  const REQUEST_DELAY_MS = 1000;
+  // iNat can take a second or more to mark an observation as viewed, so do several at once
+  const MARK_CONCURRENCY = 5;
+  // Nobody is waiting for these, so go slowly and leave room for marking things as read
+  const ID_COUNT_DELAY_MS = 1000;
 
   let { data } = $props();
 
@@ -34,7 +43,7 @@
   let loadError = $state('');
   let atLimit = $state(false);
   let loginExpired = $state(false);
-  let progress = $state<{ done: number; total: number } | null>(null);
+  let progress = $state<{ done: number; total: number; waiting: boolean } | null>(null);
   let failedCount = $state(0);
   let confirmingRest = $state(false);
   // These are all keyed by observation ID
@@ -126,7 +135,7 @@
       });
       // There are no results if they've never identified this for someone else
       idCounts[key] = response.results[0]?.count ?? 0;
-    }, { delayMs: REQUEST_DELAY_MS, signal: idCountsController.signal });
+    }, { delayMs: ID_COUNT_DELAY_MS, limiter, signal: idCountsController.signal });
   }
 
   async function markViewed(observationId: number) {
@@ -216,13 +225,18 @@
   async function markRead(observationIds: number[]) {
     if (progress) return;
     controller = new AbortController();
-    // Don't make both kinds of requests at once, so we stay under iNat's limit
+    // Looking these up would use some of the requests iNat allows us
     idCountsController?.abort();
     failedCount = 0;
-    progress = { done: 0, total: observationIds.length };
-    const { failed, stopped } = await runQueue(observationIds, markViewed, {
-      delayMs: REQUEST_DELAY_MS,
+    progress = { done: 0, total: observationIds.length, waiting: false };
+    const { failed, stopped } = await runQueue(observationIds, id => {
+      if (progress) progress.waiting = false;
+      return markViewed(id);
+    }, {
+      concurrency: MARK_CONCURRENCY,
+      limiter,
       signal: controller.signal,
+      onWait: () => { if (progress) progress.waiting = true; },
       onSuccess: id => {
         items = items.filter(i => i.observationId !== id);
         if (progress) progress.done += 1;
@@ -283,7 +297,12 @@
           shadow-lg"
         role="status"
       >
-        <span class="shrink-0">Marked {progress.done} of {progress.total} observations</span>
+        <span class="shrink-0">
+          Marked {progress.done} of {progress.total} observations
+          {#if progress.waiting}
+            <span class="block text-sm opacity-70">Waiting for iNaturalist's rate limit</span>
+          {/if}
+        </span>
         <progress class="progress grow" value={progress.done} max={progress.total}></progress>
         <button
           type="button"

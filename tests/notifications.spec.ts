@@ -249,7 +249,7 @@ test('can skip observations shared with other people', async ({ page }) => {
   await page.getByRole('button', { name: 'Skip shared observations' }).click();
   await expect(rows(page).first()).toContainText('user123 added 1 fave');
   await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden();
-  expect(marked).toEqual([2, 3]);
+  expect([...marked].sort()).toEqual([2, 3]);
 });
 
 test('can mark everything from a user as read', async ({ page }) => {
@@ -258,19 +258,32 @@ test('can mark everything from a user as read', async ({ page }) => {
   await page.getByRole('button', { name: 'Mark user123 as read' }).click();
   await page.getByRole('button', { name: 'Mark all' }).click();
   await expect(page.getByText('No unread notifications.')).toBeVisible();
-  expect(marked).toEqual([1, 2, 3]);
+  expect([...marked].sort()).toEqual([1, 2, 3]);
 });
 
-test('can stop partway through', async ({ page }) => {
-  const marked = await mockInat(page);
+test('marks several at once and can stop partway through', async ({ page }) => {
+  await mockInat(page, {
+    updates: Array.from({ length: 8 }, (_, i) => update(i + 1, i + 1, 'ActsAsVotable::Vote', 101))
+  });
+  const started: string[] = [];
+  let respond = () => {};
+  const responding = new Promise<void>(resolve => { respond = resolve; });
+  await page.route('**/api/observations/*/viewed_updates', async route => {
+    started.push(route.request().url());
+    await responding;
+    await route.fulfill({ status: 204 });
+  });
   await page.goto('/notifications');
-  await page.getByRole('button', { name: 'Mark user123 as read' }).click();
-  await page.getByRole('button', { name: 'Mark all' }).click();
-  await expect(page.getByText('Marked 1 of 3 observations')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark everything else read' }).click();
+  await page.getByRole('button', { name: 'Mark 8 observations as read' }).click();
+  await expect.poll(() => started.length).toBe(5);
   await page.getByRole('button', { name: 'Stop' }).click();
+  respond();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden();
-  await page.waitForTimeout(1500);
-  expect(marked).toEqual([1]);
+  // The ones already on their way still count, but the rest don't get sent
+  await page.getByRole('link', { name: 'By observation' }).click();
+  await expect(rows(page)).toHaveCount(3);
+  expect(started).toHaveLength(5);
 });
 
 test('keeps notifications that could not be marked as read', async ({ page }) => {
