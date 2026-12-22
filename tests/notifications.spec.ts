@@ -107,6 +107,54 @@ test('restyles the name when a refresh brings in a taxon', async ({ page }) => {
   await expect(rows(page).first().getByText('Anas acuta')).toHaveCSS('font-size', '12px');
 });
 
+test('keeps entries to one line and puts the ones with comments first', async ({ page }) => {
+  await page.setViewportSize({ width: 500, height: 800 });
+  const taxon = {
+    id: 40, name: 'Pardosa', rank: 'genus', rank_level: 20,
+    preferred_common_name: 'Thin-legged Wolf Spiders With an Unusually Long Name'
+  };
+  await mockInat(page, {
+    updates: [
+      update(1, 8, 'Identification', 801),
+      update(2, 8, 'Comment', 802),
+      update(3, 8, 'Identification', 803),
+      update(4, 8, 'Identification', 804)
+    ],
+    extra: [{
+      ...observations[0], id: 8, taxon,
+      comments: [{ id: 802, body: 'Look at the legs', user: user123 }],
+      identifications: [
+        { id: 801, user: user123, taxon },
+        { id: 803, user: user123, taxon, body: 'Just a guess' },
+        { id: 804, user: user123, taxon: { id: 41, name: 'Araneae', rank: 'order' } }
+      ]
+    }]
+  });
+  await page.goto('/notifications');
+  await rows(page).first().locator('summary').click();
+  const entries = rows(page).first().locator('details li');
+  await expect(entries).toHaveText([
+    /commented on Thin-legged.*Look at the legs/,
+    /identified as Thin-legged.*Just a guess/,
+    // Only says what the observation is if that's not what they identified it as
+    /identified as Thin-legged[^)]*\(genus Pardosa\)\s*\d+m/,
+    /identified as Araneae on Thin-legged/
+  ]);
+  await expect(entries.locator('svg')).toHaveCount(2);
+  await expect(entries.nth(0).locator('svg')).toBeVisible();
+  await expect(entries.nth(1).locator('svg')).toBeVisible();
+
+  const list = (await rows(page).first().locator('details').boundingBox())!;
+  for (const entry of await entries.all()) {
+    const link = (await entry.getByRole('link').boundingBox())!;
+    const time = (await entry.locator('time').boundingBox())!;
+    expect(link.height).toBeLessThan(30);
+    expect(Math.abs(time.y - link.y)).toBeLessThan(5);
+    expect(time.x).toBeGreaterThanOrEqual(link.x + link.width);
+    expect(time.x + time.width).toBeLessThanOrEqual(list.x + list.width + 1);
+  }
+});
+
 const duck = {
   id: 4, name: 'Anas', preferred_common_name: 'Dabbling Ducks', rank: 'genus', rank_level: 20,
   ancestor_ids: [1, 4]

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CheckCheck } from '@lucide/svelte';
+  import { CheckCheck, MessageSquare } from '@lucide/svelte';
   import InlineTaxonName from '$lib/components/InlineTaxonName.svelte';
   import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
   import TaxonName from '$lib/components/TaxonName.svelte';
@@ -48,6 +48,18 @@
       : taxonLabel(observation?.taxon) || `observation ${group.observationIds[0]}`
   );
 
+  // One person can add a lot at once, so start with anything they wrote. An observation's
+  // notifications stay in order, since they can be a conversation.
+  let entries = $derived(
+    view === 'user'
+      ? [...group.items.filter(hasText), ...group.items.filter(item => !hasText(item))]
+      : group.items
+  );
+
+  function hasText(item: NotificationItem) {
+    return item.kind === 'comment' || !!item.body;
+  }
+
   function handleMarkRead() {
     if (otherCount > 0) {
       confirming = true;
@@ -80,7 +92,8 @@
   {:else}
     updated
   {/if}
-  {#if view === 'user'}
+  <!-- No need to say what the observation is if that's what they identified it as -->
+  {#if view === 'user' && !(item.taxon && item.taxon.id === item.observation?.taxon?.id)}
     {#if item.kind !== 'fave'}on{/if}
     {taxonLabel(item.observation?.taxon) || `observation ${item.observationId}`}
   {/if}
@@ -128,19 +141,29 @@
         {/if}
       </summary>
       <ul class="mt-3 space-y-2 text-sm">
-        {#each group.items as item (item.id)}
+        {#each entries as item (item.id)}
           <li>
-            <a
-              class="hover:underline"
-              href="https://www.inaturalist.org/observations/{item.observationId}"
-            >
-              {@render itemDescription(item)}
-            </a>
-            <time class="opacity-70" datetime={item.createdAt} title={item.createdAt}>
-              {formatRelativeDate(item.createdAt)}
-            </time>
+            <div class="flex items-center gap-2">
+              <!-- Only for what people wrote, so it's easy to spot in a long list -->
+              <span class="w-4 shrink-0 text-primary-500">
+                {#if hasText(item)}<MessageSquare size={16} />{/if}
+              </span>
+              <a
+                class="min-w-0 truncate hover:underline"
+                href="https://www.inaturalist.org/observations/{item.observationId}"
+              >
+                {@render itemDescription(item)}
+              </a>
+              <time
+                class="ml-auto shrink-0 opacity-70"
+                datetime={item.createdAt}
+                title={item.createdAt}
+              >
+                {formatRelativeDate(item.createdAt)}
+              </time>
+            </div>
             {#if item.body}
-              <p class="line-clamp-3 border-l-2 border-surface-300-700 pl-2">{item.body}</p>
+              <p class="ml-6 line-clamp-3 border-l-2 border-surface-300-700 pl-2">{item.body}</p>
             {/if}
           </li>
         {/each}
