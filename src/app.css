@@ -5,8 +5,8 @@
 @import '@skeletonlabs/skeleton/themes/cerberus';
 
 @theme {
-  /* The brick red of a female Ixodes pacificus. Only for the header. */
-  --color-tick: #a63a1b;
+  /* deeppink, but dark enough for white text to be readable on it. Only for the header. */
+  --color-tick: #e0007a;
 }
 
 :root {
