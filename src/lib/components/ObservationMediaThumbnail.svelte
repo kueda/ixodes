@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { AudioLines, ImageOff } from '@lucide/svelte';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import ImageOff from '@lucide/svelte/icons/image-off';
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 

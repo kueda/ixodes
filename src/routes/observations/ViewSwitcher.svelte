@@ -1,6 +1,8 @@
 <script lang="ts">
   import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
-  import { BookImage, Map, Sheet } from '@lucide/svelte';
+  import BookImage from '@lucide/svelte/icons/book-image';
+  import Map from '@lucide/svelte/icons/map';
+  import Sheet from '@lucide/svelte/icons/sheet';
 
   let { view = $bindable('cards') }: { view: string } = $props();
 

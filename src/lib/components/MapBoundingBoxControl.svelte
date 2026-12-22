@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type maplibregl from 'maplibre-gl';
-  import { X, VectorSquare, Pencil } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
+  import VectorSquare from '@lucide/svelte/icons/vector-square';
+  import Pencil from '@lucide/svelte/icons/pencil';
 
   // Helper to convert Lucide icon to SVG string
   function createIconImage(svgString: string): Promise<HTMLImageElement> {

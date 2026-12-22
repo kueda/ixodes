@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PackageSearch } from '@lucide/svelte';
+  import PackageSearch from '@lucide/svelte/icons/package-search';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, Project } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';

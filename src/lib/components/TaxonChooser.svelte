@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Leaf } from '@lucide/svelte';
+  import Leaf from '@lucide/svelte/icons/leaf';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, Taxon } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';

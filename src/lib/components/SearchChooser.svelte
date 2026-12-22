@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ChevronDown, X } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import X from '@lucide/svelte/icons/x';
   import { Combobox, Portal, useListCollection } from '@skeletonlabs/skeleton-svelte';
   import { useInatSearch } from '$lib/composables/useInatSearch.svelte.js';
   import type { SourceType, SearchResult } from '$lib/types/inaturalist';

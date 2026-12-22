@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CheckCheck } from '@lucide/svelte';
+  import CheckCheck from '@lucide/svelte/icons/check-check';
   import InlineTaxonName from '$lib/components/InlineTaxonName.svelte';
   import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
   import type { Taxon } from '$lib/types/inaturalist';

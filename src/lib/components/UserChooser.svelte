@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { User as UserIcon } from '@lucide/svelte';
+  import UserIcon from '@lucide/svelte/icons/user';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, User } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';

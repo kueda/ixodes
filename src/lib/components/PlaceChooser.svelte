@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MapPin } from '@lucide/svelte';
+  import MapPin from '@lucide/svelte/icons/map-pin';
   import SearchChooser from './SearchChooser.svelte';
   import type { SearchResult, Place } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';

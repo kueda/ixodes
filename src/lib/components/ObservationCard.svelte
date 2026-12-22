@@ -1,7 +1,9 @@
 <script lang="ts">
   import TaxonName from '$lib/components/TaxonName.svelte';
   import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
-  import { MessageSquare, HandHelping, Heart } from '@lucide/svelte';
+  import MessageSquare from '@lucide/svelte/icons/message-square';
+  import HandHelping from '@lucide/svelte/icons/hand-helping';
+  import Heart from '@lucide/svelte/icons/heart';
   import type { Identification } from '$lib/types/inaturalist';
   import { formatRelativeDate } from '$lib/utils/formatRelativeDate';
 
