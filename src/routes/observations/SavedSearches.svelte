@@ -1,0 +1,125 @@
+<script lang="ts">
+  import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { onMount } from 'svelte';
+  import {
+    savedSearches,
+    loadSavedSearches,
+    saveSearch,
+    deleteSearch,
+    STORAGE_KEY
+  } from '$lib/savedSearches.svelte.js';
+
+  let { query, onSelect, onClear }: {
+    /** The current filters. Empty when there aren't any. */
+    query: string;
+    onSelect: (query: string) => void;
+    onClear: () => void;
+  } = $props();
+
+  let naming = $state(false);
+  let name = $state('');
+  let trimmedName = $derived(name.trim());
+  let replacing = $derived(savedSearches.list.some(search => search.name === trimmedName));
+  let alreadySaved = $derived(savedSearches.list.some(search => search.query === query));
+
+  onMount(loadSavedSearches);
+
+  function handleStorage(e: StorageEvent) {
+    // The key is null when everything was cleared
+    if (e.key === STORAGE_KEY || e.key === null) loadSavedSearches();
+  }
+
+  function close() {
+    naming = false;
+    name = '';
+  }
+
+  function handleSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!trimmedName || !query) return;
+    try {
+      saveSearch({ name: trimmedName, query });
+      close();
+    } catch (error) {
+      alert(`Couldn't save this search: ${(error as Error).message}`);
+    }
+  }
+
+  function handleDelete(searchName: string) {
+    if (confirm(`Delete the saved search "${searchName}"?`)) deleteSearch(searchName);
+  }
+</script>
+
+<svelte:window onstorage={handleStorage} />
+
+<section class="grid grid-cols-1 gap-2" aria-label="Saved searches">
+  {#if savedSearches.list.length > 0}
+    <ul>
+      {#each savedSearches.list as search (search.name)}
+        <li class="flex items-center gap-1">
+          <button
+            type="button"
+            class="btn btn-sm min-w-0 grow justify-start {search.query === query
+              ? 'preset-tonal'
+              : ''}"
+            aria-current={search.query === query ? 'true' : undefined}
+            title={search.name}
+            onclick={() => onSelect(search.query)}
+          >
+            <span class="truncate">{search.name}</span>
+          </button>
+          <button
+            type="button"
+            class="btn-icon btn-icon-sm shrink-0"
+            aria-label="Delete {search.name}"
+            title="Delete"
+            onclick={() => handleDelete(search.name)}
+          >
+            <Trash2 />
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if naming}
+    <form class="grid gap-2" onsubmit={handleSubmit}>
+      <label class="label">
+        <span class="label-text">Name</span>
+        <input
+          type="text"
+          class="input"
+          bind:value={name}
+          onkeydown={e => { if (e.key === 'Escape') close(); }}
+          {@attach input => input.focus()}
+        />
+      </label>
+      <div class="flex gap-2">
+        <button
+          type="submit"
+          class="btn btn-sm preset-filled"
+          disabled={!trimmedName || !query}
+        >
+          {replacing ? 'Replace' : 'Save'}
+        </button>
+        <button type="button" class="btn btn-sm" onclick={close}>Cancel</button>
+      </div>
+    </form>
+  {:else}
+    <div class="flex gap-2">
+      <button
+        type="button"
+        class="btn btn-sm grow preset-tonal"
+        disabled={!query || alreadySaved}
+        onclick={() => (naming = true)}
+      >
+        <BookmarkPlus />
+        Save this search
+      </button>
+      <button type="button" class="btn btn-sm" disabled={!query} onclick={onClear}>
+        Clear all
+      </button>
+    </div>
+  {/if}
+</section>

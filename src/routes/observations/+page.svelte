@@ -7,7 +7,13 @@
   import ObservationTable from './ObservationTable.svelte';
   import ObservationMap from './ObservationMap.svelte';
   import ViewSwitcher from './ViewSwitcher.svelte';
-  import { updateHash, initializeFromHash } from './hashState.svelte.js';
+  import SavedSearches from './SavedSearches.svelte';
+  import {
+    updateHash,
+    initializeFromHash,
+    filterQuery,
+    parseHashParams
+  } from './hashState.svelte.js';
   import type { ApiResponse, Observation } from '$lib/types/inaturalist';
     import { slide } from "svelte/transition";
 
@@ -74,6 +80,16 @@
     if (paramsChanged) {
       search();
     }
+  }
+
+  function replaceFilters(query: string) {
+    // handleHashChange does the rest
+    updateHash(parseHashParams(query), currentView, fieldGroupsExpanded);
+  }
+
+  function runSavedSearch(query: string) {
+    replaceFilters(query);
+    showFilters = false;
   }
 
   onMount(() => {
@@ -231,6 +247,11 @@
       class="grid content-start gap-4 overflow-y-auto p-4 max-md:w-full md:w-80 md:shrink-0 md:pr-0
         xl:w-1/4 {showFilters ? '' : 'max-md:hidden'}"
     >
+      <SavedSearches
+        query={filterQuery(params)}
+        onSelect={runSavedSearch}
+        onClear={() => replaceFilters('')}
+      />
       <ObservationFilters
         bind:params
         onSearch={search}

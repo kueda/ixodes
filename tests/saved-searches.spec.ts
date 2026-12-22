@@ -1,0 +1,223 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const taxa = [
+  { id: 6930, name: 'Anas platyrhynchos', preferred_common_name: 'Mallard' },
+  { id: 6933, name: 'Mareca strepera', preferred_common_name: 'Gadwall' }
+].map(taxon => ({ ...taxon, rank: 'species', rank_level: 10 }));
+
+/** Mocks the API and records the query of every observation search */
+async function mockApi(page: Page) {
+  const searches: URLSearchParams[] = [];
+  await page.route('**api.inaturalist.org/v1/**', route => (
+    route.fulfill({ json: { total_results: 0, results: [] } })
+  ));
+  await page.route('**api.inaturalist.org/v1/observations?**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (!query.has('return_bounds')) searches.push(query);
+    return route.fulfill({
+      json: {
+        total_results: 1,
+        results: [{
+          id: 1, taxon: taxa[0], user: { id: 1, login: 'user1', icon: null }, photos: [],
+          sounds: [], comments: [], votes: [], identifications: [], quality_grade: 'research',
+          observed_on: '2025-10-01', created_at: '2025-10-01T12:00:00Z'
+        }]
+      }
+    });
+  });
+  await page.route('**api.inaturalist.org/v1/taxa/**', route => {
+    const id = Number(new URL(route.request().url()).pathname.split('/').pop());
+    return route.fulfill({
+      json: { total_results: 1, results: taxa.filter(taxon => taxon.id === id) }
+    });
+  });
+  return searches;
+}
+
+const section = (page: Page) => page.getByRole('region', { name: 'Saved searches' });
+const saveButton = (page: Page) => section(page).getByRole('button', { name: 'Save this search' });
+const saved = (page: Page, name: string) => (
+  section(page).getByRole('button', { name, exact: true })
+);
+const taxonInput = (page: Page) => page.getByPlaceholder('Taxon');
+
+async function open(page: Page, hash = '') {
+  // Changing only the hash wouldn't reload the page
+  await page.goto('about:blank');
+  await page.goto(`/observations${hash}`);
+  await expect(page.locator('.observation')).toHaveCount(1);
+}
+
+async function save(page: Page, name: string) {
+  await saveButton(page).click();
+  await page.getByLabel('Name').fill(name);
+  await page.keyboard.press('Enter');
+  await expect(saved(page, name)).toBeVisible();
+}
+
+test('saves a search and runs it later', async ({ page }) => {
+  const searches = await mockApi(page);
+  await open(page, '#taxon_id=6930&photos=true&order_by=votes&_view=table');
+  await save(page, 'Popular mallards');
+  await expect(saved(page, 'Popular mallards')).toHaveAttribute('aria-current', 'true');
+  await expect(saveButton(page)).toBeDisabled();
+
+  await open(page, '#taxon_id=6933&observed_on=2025-10-01&lat=5');
+  await expect(taxonInput(page)).toHaveValue(/Gadwall/);
+  await expect(saved(page, 'Popular mallards')).not.toHaveAttribute('aria-current');
+  const before = searches.length;
+  await saved(page, 'Popular mallards').click();
+  await expect(taxonInput(page)).toHaveValue(/Mallard/);
+  await expect(page.getByLabel('Observed on')).toHaveValue('');
+  await expect(saved(page, 'Popular mallards')).toHaveAttribute('aria-current', 'true');
+  // Views aren't part of the search
+  await expect(page.getByRole('radio', { name: 'Cards' })).toBeChecked();
+  await page.waitForTimeout(300);
+  expect(searches.length).toBe(before + 1);
+  const query = searches.at(-1)!;
+  expect(query.get('taxon_id')).toBe('6930');
+  expect(query.get('photos')).toBe('true');
+  expect(query.get('order_by')).toBe('votes');
+  expect(query.get('observed_on')).toBeNull();
+  expect(query.get('lat')).toBeNull();
+
+  await page.getByRole('button', { name: '+ Show other attribute fields' }).click();
+  await expect(page.getByRole('row', { name: 'Has photos' }).getByLabel('Yes')).toBeChecked();
+
+  await page.goBack();
+  await expect(taxonInput(page)).toHaveValue(/Gadwall/);
+});
+
+test('clears the fields a saved search does not use', async ({ page }) => {
+  await mockApi(page);
+  await open(page, '#quality_grade=needs_id');
+  await save(page, 'Needs ID');
+  await open(page, '#taxon_id=6933');
+  await expect(taxonInput(page)).toHaveValue(/Gadwall/);
+  await saved(page, 'Needs ID').click();
+  await expect(page.getByRole('radio', { name: 'Needs ID' })).toBeChecked();
+  await expect(taxonInput(page)).toHaveValue('');
+});
+
+test('only offers to save when there is something to save', async ({ page }) => {
+  await mockApi(page);
+  await open(page);
+  await expect(saveButton(page)).toBeDisabled();
+  await page.getByRole('radio', { name: 'RG' }).check();
+  await expect(saveButton(page)).toBeEnabled();
+  await saveButton(page).click();
+  await expect(page.getByLabel('Name')).toBeFocused();
+  await expect(section(page).getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Name')).toBeHidden();
+});
+
+test('replaces a saved search with the same name', async ({ page }) => {
+  await mockApi(page);
+  await open(page, '#taxon_id=6930');
+  await save(page, 'Ducks');
+  await open(page, '#taxon_id=6933');
+  await saveButton(page).click();
+  await page.getByLabel('Name').fill('Ducks');
+  await section(page).getByRole('button', { name: 'Replace' }).click();
+  await expect(saved(page, 'Ducks')).toHaveCount(1);
+  await expect(saved(page, 'Ducks')).toHaveAttribute('aria-current', 'true');
+});
+
+test('deletes a saved search after confirming', async ({ page }) => {
+  await mockApi(page);
+  await open(page, '#taxon_id=6930');
+  await save(page, 'Ducks');
+  const remove = section(page).getByRole('button', { name: 'Delete Ducks' });
+  page.once('dialog', dialog => dialog.dismiss());
+  await remove.click();
+  await expect(saved(page, 'Ducks')).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await remove.click();
+  await expect(saved(page, 'Ducks')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.observation')).toHaveCount(1);
+  await expect(saved(page, 'Ducks')).toBeHidden();
+});
+
+test('keeps searches saved in another tab', async ({ page, context }) => {
+  await mockApi(page);
+  await open(page, '#taxon_id=6930');
+  const other = await context.newPage();
+  await mockApi(other);
+  await open(other, '#taxon_id=6933');
+  await save(other, 'Gadwalls');
+  await expect(saved(page, 'Gadwalls')).toBeVisible();
+  await save(page, 'Mallards');
+  await expect(saved(other, 'Mallards')).toBeVisible();
+  await expect(saved(other, 'Gadwalls')).toBeVisible();
+});
+
+test('shows the observations after picking a saved search on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await mockApi(page);
+  await open(page, '#taxon_id=6930');
+  const filters = page.getByRole('button', { name: 'Filters', exact: true });
+  await filters.click();
+  const name = 'A very long name for a search that could never fit on one line of a phone';
+  await save(page, name);
+  expect(await page.locator('aside').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await page.getByRole('radio', { name: 'RG' }).check();
+  await saved(page, name).click();
+  await expect(page.locator('.observation')).toBeVisible();
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('attribute choices survive a reload', async ({ page }) => {
+  await mockApi(page);
+  await open(page);
+  await page.getByRole('button', { name: '+ Show other attribute fields' }).click();
+  const no = page.getByRole('row', { name: 'Has photos' }).getByLabel('No');
+  await no.check();
+  await expect(page).toHaveURL(/photos=false/);
+  await page.waitForTimeout(300);
+  await expect(no).toBeChecked();
+  await page.reload();
+  await expect(no).toBeChecked();
+});
+
+test('clears all the filters at once', async ({ page }) => {
+  const searches = await mockApi(page);
+  await open(page);
+  const clear = section(page).getByRole('button', { name: 'Clear all' });
+  await expect(clear).toBeDisabled();
+
+  await open(page, '#taxon_id=6930&observed_on=2025-10-01&quality_grade=needs_id&order_by=votes'
+    + '&nelat=46&nelng=-117&swlat=42&swlng=-124&_view=table&_expanded=place-fields');
+  await expect(taxonInput(page)).toHaveValue(/Mallard/);
+  await save(page, 'Mallards');
+  const before = searches.length;
+  await clear.click();
+  await expect(clear).toBeDisabled();
+  await expect(taxonInput(page)).toHaveValue('');
+  await expect(page.getByLabel('Observed on')).toHaveValue('');
+  await expect(page.getByLabel('NE Latitude')).toHaveValue('');
+  await expect(page.locator('aside').getByRole('radio', { name: 'Any' }).first()).toBeChecked();
+  await expect(saved(page, 'Mallards')).not.toHaveAttribute('aria-current');
+  // It only clears filters
+  await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked();
+  await page.waitForTimeout(300);
+  expect(searches.length).toBe(before + 1);
+  for (const param of ['taxon_id', 'observed_on', 'quality_grade', 'order_by', 'nelat']) {
+    expect(searches.at(-1)!.get(param) || null).toBeNull();
+  }
+
+  await page.goBack();
+  await expect(saved(page, 'Mallards')).toHaveAttribute('aria-current', 'true');
+  await expect(taxonInput(page)).toHaveValue(/Mallard/);
+});
+
+test('keeps the filters open after clearing them on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await mockApi(page);
+  await open(page, '#taxon_id=6930');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await section(page).getByRole('button', { name: 'Clear all' }).click();
+  await expect(taxonInput(page)).toBeVisible();
+  await expect(taxonInput(page)).toHaveValue('');
+});
