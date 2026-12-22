@@ -29,17 +29,27 @@
   const search = useInatSearch(() => source, result => mapResultFn(result));
   const collection = $derived(useListCollection({ items: search.comboboxData }));
 
+  // The ID of what we're showing. This might be a username, so it can't be
+  // compared with the ID of the selected item.
+  let shownId: number | string | null = null;
+
   // If we receive an ID but we don't yet have the actual object corresponding
   // to that ID, we need to fetch it from the API
   $effect(() => {
-    if (selectedId && !search.selectedItem) {
-      search.loadById(selectedId);
+    const id = selectedId ?? null;
+    if (id === shownId) return;
+    shownId = id;
+    if (id) {
+      search.loadById(id);
+    } else {
+      search.clearSelection();
     }
   });
 
   function handleValueChange(e: { value: string[] }) {
     search.handleValueChange(e, (selected) => {
       selectedId = selected?.id ?? null;
+      shownId = selectedId;
       if (onChange) {
         onChange();
       }

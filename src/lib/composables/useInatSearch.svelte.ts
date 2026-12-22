@@ -18,6 +18,8 @@ export function useInatSearch(getSource: () => SourceType, mapResultFn: MapResul
   let selectedItem = $state<Taxon | Place | Project | User | null>(null);
   let loading = $state(false);
   let debounceTimer: ReturnType<typeof setTimeout>;
+  // Changes whenever the selection does, so we can ignore responses that arrive too late
+  let selectionVersion = 0;
 
   async function search(query: string) {
     if (!query || !query.trim()) {
@@ -46,6 +48,8 @@ export function useInatSearch(getSource: () => SourceType, mapResultFn: MapResul
   // when initializing from URL hash state - we have the ID but need to fetch
   // the full item details to display the name, photo, etc.
   async function loadById(id: number | string) {
+    selectionVersion += 1;
+    const version = selectionVersion;
     try {
       loading = true;
       const source = getSource();
@@ -60,6 +64,7 @@ export function useInatSearch(getSource: () => SourceType, mapResultFn: MapResul
         response = await inatjs.users.fetch(id) as ApiResponse<User>;
       }
 
+      if (version !== selectionVersion) return;
       if (response?.results?.[0]) {
         const item = response.results[0];
         selectedItem = item;
@@ -86,6 +91,7 @@ export function useInatSearch(getSource: () => SourceType, mapResultFn: MapResul
     e: { value: string[] },
     onChangeFn?: (item: Taxon | Place | Project | User | null) => void
   ) {
+    selectionVersion += 1;
     selectedValue = e.value;
     if (e.value.length > 0) {
       const selected = comboboxData.find(item => item.value === e.value[0]);
@@ -104,6 +110,7 @@ export function useInatSearch(getSource: () => SourceType, mapResultFn: MapResul
   }
 
   function clearSelection() {
+    selectionVersion += 1;
     selectedValue = [];
     selectedItem = null;
     comboboxData = [];

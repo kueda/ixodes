@@ -1,14 +1,39 @@
-type HashParams = Record<string, string>;
+type HashParams = Record<string, string | boolean>;
 type FieldGroupsExpanded = Record<string, boolean>;
 
-export function parseHashParams(): HashParams {
-  const hash = window.location.hash.slice(1);
+const PAGING_PARAMS = ['per_page', 'page', 'id_below', 'id_above'];
+
+function serialize(params: Record<string, unknown>): string {
+  return Object.keys(params)
+    .filter(key => params[key] != null && params[key] !== '')
+    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
+    .join('&');
+}
+
+function withoutPaging(params: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(params).filter(([key]) => !PAGING_PARAMS.includes(key))
+  );
+}
+
+/** Just the filters, in a consistent order so that they can be compared */
+export function filterQuery(params: Record<string, unknown>): string {
+  return serialize(Object.fromEntries(
+    Object.entries(withoutPaging(params)).sort(([a], [b]) => (a < b ? -1 : 1))
+  ));
+}
+
+export function parseHashParams(hash: string): HashParams {
   if (!hash) return {};
   const parsed: HashParams = {};
   hash.split('&').forEach(part => {
     const [key, value] = part.split('=');
     if (key && value !== undefined) {
-      parsed[decodeURIComponent(key)] = decodeURIComponent(value);
+      const decoded = decodeURIComponent(value);
+      // The radio buttons for these use booleans
+      parsed[decodeURIComponent(key)] = (
+        decoded === 'true' || decoded === 'false' ? decoded === 'true' : decoded
+      );
     }
   });
   return parsed;
@@ -19,11 +44,7 @@ export function updateHash(
   currentView: string,
   fieldGroupsExpanded: FieldGroupsExpanded
 ): void {
-  const hashParams: Record<string, unknown> = { ...params };
-  delete hashParams.per_page;
-  delete hashParams.page;
-  delete hashParams.id_below;
-  delete hashParams.id_above;
+  const hashParams = withoutPaging(params);
 
   if (currentView !== 'cards') {
     hashParams._view = currentView;
@@ -35,12 +56,7 @@ export function updateHash(
     hashParams._expanded = expandedGroups.join(',');
   }
 
-  const hashString = Object.keys(hashParams)
-    .filter(key => hashParams[key] != null && hashParams[key] !== '')
-    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(hashParams[key]))}`)
-    .join('&');
-
-  window.location.hash = hashString;
+  window.location.hash = serialize(hashParams);
 }
 
 export function initializeFromHash(): {
@@ -48,7 +64,7 @@ export function initializeFromHash(): {
   view: string;
   expanded: FieldGroupsExpanded;
 } {
-  const hashParams = parseHashParams();
+  const hashParams = parseHashParams(window.location.hash.slice(1));
   const result = {
     params: {} as HashParams,
     view: 'cards',
@@ -56,12 +72,12 @@ export function initializeFromHash(): {
   };
 
   if (hashParams._view) {
-    result.view = hashParams._view;
+    result.view = String(hashParams._view);
     delete hashParams._view;
   }
 
   if (hashParams._expanded) {
-    const expanded = hashParams._expanded.split(',');
+    const expanded = String(hashParams._expanded).split(',');
     expanded.forEach(group => {
       result.expanded[group] = true;
     });
