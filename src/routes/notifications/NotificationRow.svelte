@@ -1,0 +1,200 @@
+<script lang="ts">
+  import { CheckCheck } from '@lucide/svelte';
+  import InlineTaxonName from '$lib/components/InlineTaxonName.svelte';
+  import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
+  import TaxonName from '$lib/components/TaxonName.svelte';
+  import type { User } from '$lib/types/inaturalist';
+  import { formatRelativeDate } from '$lib/utils/formatRelativeDate';
+  import {
+    countOtherNotifications,
+    observationIdsToMark,
+    summarizeCounts,
+    taxonLabel,
+    type NotificationGroup,
+    type NotificationItem
+  } from '$lib/utils/notifications';
+
+  let {
+    group,
+    view,
+    allItems,
+    disabled = false,
+    onMarkRead
+  }: {
+    group: NotificationGroup;
+    view: 'observation' | 'user';
+    allItems: NotificationItem[];
+    disabled?: boolean;
+    onMarkRead: (observationIds: number[]) => void;
+  } = $props();
+
+  const MAX_NAMES = 3;
+
+  let confirming = $state(false);
+  let user = $derived(group.users[0] as User | undefined);
+  let observation = $derived(group.items[0].observation);
+  let otherCount = $derived(countOtherNotifications(group, allItems));
+  let unsharedIds = $derived(observationIdsToMark(group, allItems, true));
+  let actorNames = $derived.by(() => {
+    if (group.users.length === 0) return 'unknown user';
+    const names = group.users.slice(0, MAX_NAMES).map(u => u.login);
+    const hidden = group.users.length - names.length;
+    if (hidden > 0) names.push(`${hidden} more`);
+    return new Intl.ListFormat('en').format(names);
+  });
+  let label = $derived(
+    view === 'user'
+      ? user?.login ?? 'unknown user'
+      : taxonLabel(observation?.taxon) || `observation ${group.observationIds[0]}`
+  );
+
+  function handleMarkRead() {
+    if (otherCount > 0) {
+      confirming = true;
+    } else {
+      onMarkRead(group.observationIds);
+    }
+  }
+
+  function confirm(observationIds: number[]) {
+    confirming = false;
+    onMarkRead(observationIds);
+  }
+
+  function plural(count: number, noun: string) {
+    return `${count} ${noun}${count === 1 ? '' : 's'}`;
+  }
+</script>
+
+{#snippet itemDescription(item: NotificationItem)}
+  {#if view === 'observation'}
+    <strong>{item.user?.login ?? 'Unknown user'}</strong>
+  {/if}
+  {#if item.kind === 'identification'}
+    identified
+    {#if item.taxon}as <InlineTaxonName taxon={item.taxon} />{/if}
+  {:else if item.kind === 'comment'}
+    commented
+  {:else if item.kind === 'fave'}
+    faved
+  {:else}
+    updated
+  {/if}
+  {#if view === 'user'}
+    {#if item.kind !== 'fave'}on{/if}
+    {taxonLabel(item.observation?.taxon) || `observation ${item.observationId}`}
+  {/if}
+{/snippet}
+
+<li class="notification-group card preset-outlined-surface-200-800 p-3">
+  <div class="flex items-start gap-3">
+    <div class="w-14 shrink-0 overflow-hidden rounded-md">
+      {#if view === 'user'}
+        {#if user?.icon || user?.icon_url}
+          <img
+            class="aspect-square w-full object-cover"
+            src={(user.icon || user.icon_url)?.replace('thumb', 'medium')}
+            alt=""
+          />
+        {:else}
+          <div
+            class="aspect-square w-full preset-filled-surface-500 text-center text-2xl leading-14"
+            aria-hidden="true"
+          >
+            {user?.login[0] ?? '?'}
+          </div>
+        {/if}
+      {:else if observation}
+        <ObservationMediaThumbnail {observation} />
+      {:else}
+        <div class="aspect-square w-full preset-filled-surface-200-800"></div>
+      {/if}
+    </div>
+
+    <details class="min-w-0 grow">
+      <summary class="cursor-pointer">
+        {#if view === 'user'}
+          <strong>{user?.login ?? 'Unknown user'}</strong>
+          added {summarizeCounts(group.items)}
+        {:else}
+          <div class="inline-block align-top">
+            {#if observation}
+              <TaxonName taxon={observation.taxon} numLines={2} firstClass="font-bold" />
+            {:else}
+              <strong>Observation {group.observationIds[0]}</strong>
+            {/if}
+            <div class="text-sm">{summarizeCounts(group.items)} from {actorNames}</div>
+          </div>
+        {/if}
+      </summary>
+      <ul class="mt-3 space-y-2 text-sm">
+        {#each group.items as item (item.id)}
+          <li>
+            <a
+              class="hover:underline"
+              href="https://www.inaturalist.org/observations/{item.observationId}"
+            >
+              {@render itemDescription(item)}
+            </a>
+            <time class="opacity-70" datetime={item.createdAt} title={item.createdAt}>
+              {formatRelativeDate(item.createdAt)}
+            </time>
+            {#if item.body}
+              <p class="line-clamp-3 border-l-2 border-surface-300-700 pl-2">{item.body}</p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </details>
+
+    <time
+      class="shrink-0 text-sm leading-8 opacity-70"
+      datetime={group.items[0].createdAt}
+      title={group.items[0].createdAt}
+    >
+      {formatRelativeDate(group.items[0].createdAt)}
+    </time>
+    <button
+      type="button"
+      class="btn btn-sm preset-tonal shrink-0"
+      aria-label="Mark {label} as read"
+      disabled={disabled || confirming}
+      onclick={handleMarkRead}
+    >
+      <CheckCheck size={16} />
+      <span class="hidden sm:inline">Mark read</span>
+    </button>
+  </div>
+
+  {#if confirming}
+    <div class="mt-3 space-y-2 rounded-md preset-tonal-warning p-3" role="alert">
+      <p>
+        iNaturalist can only mark whole observations as read. This would also clear
+        {plural(otherCount, 'notification')} from other people.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="btn btn-sm preset-filled"
+          {disabled}
+          onclick={() => confirm(group.observationIds)}
+        >
+          Mark all ({plural(group.observationIds.length, 'observation')})
+        </button>
+        {#if unsharedIds.length > 0}
+          <button
+            type="button"
+            class="btn btn-sm preset-outlined"
+            {disabled}
+            onclick={() => confirm(unsharedIds)}
+          >
+            Skip shared observations (mark {unsharedIds.length})
+          </button>
+        {/if}
+        <button type="button" class="btn btn-sm" onclick={() => (confirming = false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  {/if}
+</li>

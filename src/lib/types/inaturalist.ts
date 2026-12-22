@@ -13,6 +13,7 @@ export interface Taxon {
     url: string;
   };
   ancestor_ids?: number[];
+  ancestors?: Taxon[];
   is_active?: boolean;
   observations_count?: number;
 }
@@ -41,6 +42,7 @@ export interface User {
   name?: string;
   icon?: string;
   icon_url?: string;
+  preferences?: { prefers_community_taxa?: boolean | null };
 }
 
 export interface Photo {
@@ -80,6 +82,35 @@ export interface Observation {
   geoprivacy?: string;
   description?: string;
   community_taxon_id?: number;
+  community_taxon?: Taxon;
+  preferences?: { prefers_community_taxon?: boolean | null };
+  comments?: Comment[];
+  faves?: Fave[];
+  identifications?: Identification[];
+}
+
+export interface Comment {
+  id: number;
+  body?: string;
+  user?: User;
+  created_at?: string;
+}
+
+export interface Fave {
+  id: number;
+  user?: User;
+}
+
+// A notification, as returned by /users/new_updates.json in the Rails app
+export interface UpdateAction {
+  id: number;
+  resource_type: string;
+  resource_id: number | string;
+  resource_owner_id?: number | string | null;
+  notifier_type: string;
+  notifier_id: number | string;
+  notification: string;
+  created_at: string;
 }
 
 export interface Identification {
@@ -87,6 +118,13 @@ export interface Identification {
   body?: string;
   taxon: Taxon;
   user: User;
+  created_at?: string;
+  current?: boolean;
+  category?: 'improving' | 'supporting' | 'leading' | 'maverick' | null;
+  // Whether this disagreed with the observation's taxon when it was added, which is not
+  // necessarily the same as disagreeing with any particular person's identification
+  disagreement?: boolean | null;
+  previous_observation_taxon?: Taxon;
 }
 
 export interface SearchResult {
@@ -108,3 +146,9 @@ export interface ApiResponse<T> {
 }
 
 export type SourceType = 'taxa' | 'places' | 'projects' | 'users';
+
+export interface UnreadUpdates {
+  updates: UpdateAction[];
+  // Whether there may be more unread updates than we could load
+  atLimit: boolean;
+}

@@ -1,0 +1,424 @@
+<script lang="ts">
+  import inatjs from 'inaturalistjs';
+  import ScientificName from '$lib/components/ScientificName.svelte';
+  import { onMount } from 'svelte';
+  import { page } from '$app/state';
+  import type { Observation, Taxon, UnreadUpdates } from '$lib/types/inaturalist';
+  import {
+    clusterByTaxonPair,
+    groupByObservation,
+    groupByUser,
+    identifierKey,
+    prioritize,
+    resolveNotifications,
+    taxonLabel,
+    type NotificationGroup,
+    type NotificationItem,
+    type Outcome
+  } from '$lib/utils/notifications';
+  import { speciesOf } from '$lib/utils/taxonomy';
+  import { runQueue } from '$lib/utils/runQueue';
+  import AttentionRow from './AttentionRow.svelte';
+  import NotificationRow from './NotificationRow.svelte';
+
+  // The most observations iNat will return at once
+  const MAX_OBSERVATIONS = 200;
+  // iNat asks API clients to stay around 60 requests per minute
+  const REQUEST_DELAY_MS = 1000;
+
+  let { data } = $props();
+
+  let items = $state.raw<NotificationItem[]>([]);
+  let loading = $state(false);
+  let loaded = $state(false);
+  let loadError = $state('');
+  let atLimit = $state(false);
+  let loginExpired = $state(false);
+  let progress = $state<{ done: number; total: number } | null>(null);
+  let failedCount = $state(0);
+  let confirmingRest = $state(false);
+  // These are all keyed by observation ID
+  let outcomes = $state<Record<number, Outcome>>({});
+  let actionErrors = $state<Record<number, string>>({});
+  let pending = $state<Record<number, boolean>>({});
+  let controller: AbortController | undefined;
+  // How many times people have identified a species for others, by identifierKey
+  let idCounts = $state<Record<string, number>>({});
+  let idCountsController: AbortController | undefined;
+
+  let loggedIn = $derived(data.userId !== undefined && !loginExpired);
+  let view = $derived<'observation' | 'user'>(
+    page.url.searchParams.get('by') === 'observation' ? 'observation' : 'user'
+  );
+  let prioritized = $derived(prioritize(items));
+  let clusters = $derived(clusterByTaxonPair(prioritized.attention));
+  let attentionCount = $derived(
+    prioritized.attention.filter(g => !outcomes[g.observationIds[0]]?.done).length
+  );
+  let rest = $derived(prioritized.rest);
+  let restGroups = $derived(view === 'user' ? groupByUser(rest) : groupByObservation(rest));
+  let restObservationIds = $derived([...new Set(rest.map(i => i.observationId))]);
+  let busy = $derived(loading || progress !== null);
+
+  onMount(() => {
+    if (loggedIn) load();
+    return () => {
+      controller?.abort();
+      idCountsController?.abort();
+    };
+  });
+
+  async function fetchObservations(ids: number[]): Promise<Observation[]> {
+    const observations: Observation[] = [];
+    for (let i = 0; i < ids.length; i += MAX_OBSERVATIONS) {
+      const response = await inatjs.observations.fetch(
+        ids.slice(i, i + MAX_OBSERVATIONS),
+        // The API rejects requests for more IDs than per_page, which defaults to 30
+        { per_page: MAX_OBSERVATIONS }
+      );
+      observations.push(...response.results);
+    }
+    return observations;
+  }
+
+  async function load() {
+    if (data.userId === undefined) return;
+    loading = true;
+    loadError = '';
+    try {
+      const response = await fetch('/api/notifications');
+      if (response.status === 401) {
+        loginExpired = true;
+        return;
+      }
+      if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
+      const unread = await response.json() as UnreadUpdates;
+      const ids = [...new Set(unread.updates.map(u => Number(u.resource_id)))];
+      const observations = await fetchObservations(ids);
+      items = resolveNotifications(unread.updates, observations, data.userId);
+      atLimit = unread.atLimit;
+      outcomes = {};
+      actionErrors = {};
+      loaded = true;
+      loadIdCounts();
+    } catch (e) {
+      console.error('Error loading notifications:', e);
+      loadError = (e as Error).message || 'Something went wrong';
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** Find out how familiar the people who disagree with me are with what they suggested */
+  async function loadIdCounts() {
+    idCountsController?.abort();
+    idCountsController = new AbortController();
+    const lookups = new Map(clusters.flatMap(c => c.groups).flatMap(g => g.items).flatMap(
+      ({ myIdentification, taxon, user }) => {
+        if (!myIdentification || !taxon || !user) return [];
+        const key = identifierKey(user, taxon);
+        return key in idCounts ? [] : [[key, { user, taxon: speciesOf(taxon) }] as const];
+      }
+    ));
+    await runQueue([...lookups], async ([key, { user, taxon }]) => {
+      const response = await inatjs.identifications.identifiers({
+        user_id: user.id, taxon_id: taxon.id, own_observation: false
+      });
+      // There are no results if they've never identified this for someone else
+      idCounts[key] = response.results[0]?.count ?? 0;
+    }, { delayMs: REQUEST_DELAY_MS, signal: idCountsController.signal });
+  }
+
+  async function markViewed(observationId: number) {
+    const response = await fetch(`/api/observations/${observationId}/viewed_updates`, {
+      method: 'PUT'
+    });
+    if (response.status === 401) {
+      loginExpired = true;
+      controller?.abort();
+    }
+    if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
+  }
+
+  async function send(method: string, url: string, body: object) {
+    const response = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (response.status === 401) loginExpired = true;
+    if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
+  }
+
+  function myIdentificationId(group: NotificationGroup) {
+    return group.items.find(i => i.myIdentification)?.myIdentification?.id;
+  }
+
+  /** Do something to an observation, ignoring repeated clicks until it's done */
+  async function act(observationId: number, action: () => Promise<void>) {
+    if (pending[observationId]) return;
+    pending[observationId] = true;
+    actionErrors[observationId] = '';
+    try {
+      await action();
+    } catch (e) {
+      actionErrors[observationId] = `That didn't work: ${(e as Error).message}`;
+    } finally {
+      pending[observationId] = false;
+    }
+  }
+
+  async function changeIdentification(
+    group: NotificationGroup,
+    message: string,
+    change: () => Promise<void>
+  ) {
+    const observationId = group.observationIds[0];
+    await act(observationId, async () => {
+      await change();
+      // Messages and mentions might still need a response, so leave those unread
+      if (group.items.some(i => i.reason && i.reason !== 'disagreement')) {
+        outcomes[observationId] = { message, done: false };
+        return;
+      }
+      try {
+        await markViewed(observationId);
+        outcomes[observationId] = { message: `${message} Marked as read.`, done: true };
+      } catch {
+        outcomes[observationId] = { message: `${message} Couldn't mark it as read.`, done: false };
+      }
+    });
+  }
+
+  function withdraw(group: NotificationGroup) {
+    return changeIdentification(group, 'You withdrew your ID.', () => (
+      send('PUT', `/api/identifications/${myIdentificationId(group)}`, { current: false })
+    ));
+  }
+
+  function identify(group: NotificationGroup, taxon: Taxon, disagreement?: boolean) {
+    return changeIdentification(group, `You changed your ID to ${taxonLabel(taxon)}.`, () => (
+      send('POST', '/api/identifications', {
+        observationId: group.observationIds[0], taxonId: taxon.id, disagreement
+      })
+    ));
+  }
+
+  // iNat withdraws whatever else I've added when it restores an ID
+  function undo(group: NotificationGroup) {
+    const observationId = group.observationIds[0];
+    return act(observationId, async () => {
+      await send('PUT', `/api/identifications/${myIdentificationId(group)}`, { current: true });
+      delete outcomes[observationId];
+    });
+  }
+
+  async function markRead(observationIds: number[]) {
+    if (progress) return;
+    controller = new AbortController();
+    // Don't make both kinds of requests at once, so we stay under iNat's limit
+    idCountsController?.abort();
+    failedCount = 0;
+    progress = { done: 0, total: observationIds.length };
+    const { failed, stopped } = await runQueue(observationIds, markViewed, {
+      delayMs: REQUEST_DELAY_MS,
+      signal: controller.signal,
+      onSuccess: id => {
+        items = items.filter(i => i.observationId !== id);
+        if (progress) progress.done += 1;
+      }
+    });
+    progress = null;
+    failedCount = failed.length;
+    // There may be more unread notifications than we could load the first time
+    if (atLimit && !stopped && !loginExpired) {
+      await load();
+    } else {
+      loadIdCounts();
+    }
+  }
+</script>
+
+<svelte:head>
+  <title>Notifications</title>
+</svelte:head>
+
+<main class="mx-auto max-w-3xl space-y-4 p-4">
+  <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <h1 class="h1">Notifications</h1>
+    {#if loggedIn}
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-sm preset-tonal" disabled={busy} onclick={load}>
+          Refresh
+        </button>
+        <form method="POST" action="/auth/logout">
+          <button class="btn btn-sm preset-tonal">Log out</button>
+        </form>
+      </div>
+    {/if}
+  </header>
+
+  {#if !loggedIn}
+    {#if page.url.searchParams.get('login') === 'failed'}
+      <p class="card preset-tonal-error p-3" role="alert">Login failed. Please try again.</p>
+    {:else if loginExpired}
+      <p class="card preset-tonal-warning p-3" role="alert">Your login has expired.</p>
+    {/if}
+    <p>Log in with iNaturalist to see unread activity on observations you follow.</p>
+    <a class="btn preset-filled" href="/auth/login" data-sveltekit-reload>
+      Log in with iNaturalist
+    </a>
+  {:else}
+    {#if atLimit}
+      <p class="card preset-tonal p-3 text-sm">
+        You have more unread notifications than iNaturalist will return at once. More will load as
+        you mark these as read. Marking an observation as read also clears any older
+        notifications on it that aren't shown here.
+      </p>
+    {/if}
+
+    {#if progress}
+      <div
+        class="card preset-filled-surface-100-900 sticky top-2 z-10 flex items-center gap-3 p-3
+          shadow-lg"
+        role="status"
+      >
+        <span class="shrink-0">Marked {progress.done} of {progress.total} observations</span>
+        <progress class="progress grow" value={progress.done} max={progress.total}></progress>
+        <button
+          type="button"
+          class="btn btn-sm preset-outlined"
+          onclick={() => controller?.abort()}
+        >
+          Stop
+        </button>
+      </div>
+    {/if}
+
+    {#if failedCount > 0}
+      <p class="card preset-tonal-error p-3" role="alert">
+        {failedCount} {failedCount === 1 ? 'observation' : 'observations'} couldn't be marked as
+        read. Their notifications are still unread, so you can try again.
+      </p>
+    {/if}
+
+    {#if loadError}
+      <p class="card preset-tonal-error p-3" role="alert">
+        Couldn't load notifications: {loadError}
+      </p>
+    {/if}
+
+    {#if loading}
+      <p role="status">Loading notifications…</p>
+    {:else if loaded && items.length === 0 && !progress}
+      <p>No unread notifications.</p>
+    {/if}
+
+    {#if prioritized.attention.length > 0}
+      <section class="space-y-2" class:opacity-50={loading} aria-labelledby="attention-heading">
+        <h2 class="h3" id="attention-heading">
+          Needs a look ({attentionCount})
+        </h2>
+        <ul class="space-y-2">
+          {#each clusters as { key, pair, groups } (key)}
+            {@const remaining = groups.filter(g => !outcomes[g.observationIds[0]]?.done)}
+            <li class="space-y-2">
+              {#if pair && groups.length > 1}
+                <h3 class="pt-2 font-bold">
+                  <ScientificName taxon={pair.mine} /> or <ScientificName taxon={pair.theirs} />?
+                  <span class="font-normal opacity-70">
+                    {remaining.length} {remaining.length === 1 ? 'observation' : 'observations'}
+                  </span>
+                </h3>
+              {/if}
+              <ul class="space-y-2">
+                {#each groups as group (group.key)}
+                  {@const id = group.observationIds[0]}
+                  <AttentionRow
+                    {group}
+                    disabled={busy || pending[id]}
+                    outcome={outcomes[id]}
+                    error={actionErrors[id]}
+                    {idCounts}
+                    comparisonOpen={group === remaining[0]}
+                    onMarkRead={markRead}
+                    onWithdraw={() => withdraw(group)}
+                    onIdentify={(taxon, disagreement) => identify(group, taxon, disagreement)}
+                    onUndo={() => undo(group)}
+                  />
+                {/each}
+              </ul>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else if rest.length > 0}
+      <p>Nothing here looks like it needs a response.</p>
+    {/if}
+
+    {#if rest.length > 0}
+      <section class="space-y-2" class:opacity-50={loading} aria-labelledby="rest-heading">
+        <h2 class="h3" id="rest-heading">Everything else</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <nav class="flex gap-1" aria-label="Group notifications">
+            <a
+              class="btn btn-sm {view === 'user' ? 'preset-filled' : 'preset-tonal'}"
+              aria-current={view === 'user' ? 'page' : undefined}
+              data-sveltekit-noscroll
+              href="/notifications"
+            >
+              By user
+            </a>
+            <a
+              class="btn btn-sm {view === 'observation' ? 'preset-filled' : 'preset-tonal'}"
+              aria-current={view === 'observation' ? 'page' : undefined}
+              data-sveltekit-noscroll
+              href="/notifications?by=observation"
+            >
+              By observation
+            </a>
+          </nav>
+          {#if confirmingRest}
+            <div class="flex items-center gap-2" role="alert">
+              <button
+                type="button"
+                class="btn btn-sm preset-filled"
+                disabled={busy}
+                onclick={() => {
+                  confirmingRest = false;
+                  markRead(restObservationIds);
+                }}
+              >
+                Mark {restObservationIds.length}
+                {restObservationIds.length === 1 ? 'observation' : 'observations'} as read
+              </button>
+              <button type="button" class="btn btn-sm" onclick={() => (confirmingRest = false)}>
+                Cancel
+              </button>
+            </div>
+          {:else}
+            <button
+              type="button"
+              class="btn btn-sm preset-tonal"
+              disabled={busy}
+              onclick={() => (confirmingRest = true)}
+            >
+              Mark everything else read
+            </button>
+          {/if}
+        </div>
+        <ul class="space-y-2">
+          {#each restGroups as group (group.key)}
+            <NotificationRow
+              {group}
+              {view}
+              allItems={rest}
+              disabled={busy}
+              onMarkRead={markRead}
+            />
+          {/each}
+        </ul>
+      </section>
+    {/if}
+  {/if}
+</main>

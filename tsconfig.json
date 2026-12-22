@@ -12,6 +12,7 @@
     "moduleResolution": "bundler"
   },
   "include": [
+    ".svelte-kit/ambient.d.ts",
     "src/**/*",
     "tests/**/*"
   ]

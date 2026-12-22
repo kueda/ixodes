@@ -14,6 +14,7 @@
 <nav>
   <a href="/">Home</a>
   <a href="/observations">Observations</a>
+  <a href="/notifications">Notifications</a>
 </nav>
 
 {@render children?.()}

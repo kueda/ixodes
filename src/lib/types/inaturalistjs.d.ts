@@ -60,6 +60,13 @@ declare module 'inaturalistjs' {
     users: {
       fetch: (id: number | string) => Promise<ApiResponse<User>>;
     };
+    identifications: {
+      identifiers: (params: {
+        user_id?: number;
+        taxon_id?: number;
+        own_observation?: boolean;
+      }) => Promise<ApiResponse<{ user_id: number; count: number }>>;
+    };
     observations: {
       search: (params: ObservationSearchParams) => Promise<ApiResponse<Observation>>;
       fetch: (
