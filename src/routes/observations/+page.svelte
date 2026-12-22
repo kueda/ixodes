@@ -188,10 +188,9 @@
   }
 </script>
 
-<div class="h-screen flex flex-col">
-  <header class="p-4">
-    <h1 class="h1">Observations</h1>
-  </header>
+<div class="h-[calc(100dvh-var(--header-height))] flex flex-col">
+  <!-- The site header shows which page this is -->
+  <h1 class="sr-only">Observations</h1>
 
   <div class="flex flex-row grow overflow-hidden">
     <aside class="sticky top-0 self-start grid content-start pt-4 pl-4 w-1/4 gap-4 overflow-y-auto">
@@ -209,7 +208,7 @@
     >
       <!-- Cards view -->
       <div
-        class="absolute inset-0 px-4 pb-4 overflow-y-auto"
+        class="absolute inset-0 p-4 overflow-y-auto"
         class:hidden={currentView !== 'cards'}
         onscroll={handleScroll}
       >
@@ -225,7 +224,7 @@
 
       <!-- Table view -->
       <div
-        class="absolute inset-0 px-4 pb-4 overflow-y-auto"
+        class="absolute inset-0 p-4 overflow-y-auto"
         class:hidden={currentView !== 'table'}
         onscroll={handleScroll}
       >
@@ -236,7 +235,7 @@
       </div>
 
       <!-- Map view -->
-      <div class="absolute inset-0 px-4 pb-4" class:hidden={currentView !== 'map'}>
+      <div class="absolute inset-0 p-4" class:hidden={currentView !== 'map'}>
         <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
       </div>
 

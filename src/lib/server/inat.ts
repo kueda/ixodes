@@ -3,6 +3,7 @@ import type { UnreadUpdates, UpdateAction } from '$lib/types/inaturalist';
 
 const SITE_URL = 'https://www.inaturalist.org';
 const API_URL = 'https://api.inaturalist.org/v1';
+const API_V2_URL = 'https://api.inaturalist.org/v2';
 
 export const JWT_COOKIE = 'inat_jwt';
 export const STATE_COOKIE = 'inat_oauth_state';
@@ -132,6 +133,15 @@ export async function fetchUnreadUpdates(
   }));
   const updates = [...new Map(responses.flat().map(u => [u.id, u])).values()];
   return { updates, atLimit: responses.some(r => r.length >= MAX_UPDATES) };
+}
+
+/** How many notifications of any kind are unread, including ones that aren't about observations */
+export async function fetchNotificationCount(jwt: string, fetchFn: typeof fetch): Promise<number> {
+  const response = await request(fetchFn, `${API_V2_URL}/users/notification_counts`, {
+    headers: { Accept: 'application/json', Authorization: jwt }
+  });
+  const { updates_count: count } = await response.json();
+  return count;
 }
 
 export async function markObservationViewed(

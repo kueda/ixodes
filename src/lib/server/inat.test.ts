@@ -11,6 +11,7 @@ vi.mock('$env/dynamic/private', () => ({
 import {
   addIdentification,
   authorizeUrl,
+  fetchNotificationCount,
   fetchUnreadUpdates,
   getJwt,
   jwtUserId,
@@ -82,6 +83,16 @@ describe('fetchUnreadUpdates', () => {
   it('treats a redirect to the login page as an expired login', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 302 }));
     await expect(fetchUnreadUpdates('jwt', fetchMock)).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('fetchNotificationCount', () => {
+  it('counts updates but not messages', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ updates_count: 12, messages_count: 3 }));
+    await expect(fetchNotificationCount('jwt', fetchMock)).resolves.toBe(12);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.inaturalist.org/v2/users/notification_counts');
+    expect(init.headers.Authorization).toBe('jwt');
   });
 });
 

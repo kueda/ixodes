@@ -4,6 +4,15 @@
 @import '@skeletonlabs/skeleton-svelte';
 @import '@skeletonlabs/skeleton/themes/cerberus';
 
+@theme {
+  /* The brick red of a female Ixodes pacificus. Only for the header. */
+  --color-tick: #a63a1b;
+}
+
+:root {
+  --header-height: 3.25rem;
+}
+
 select.select {
   padding: 7.5px 12px;
 }

@@ -1,20 +1,15 @@
-<script>
+<script lang="ts">
   import '../app.css';
-  // The file exists, this is just some TS nonsense
-  // @ts-ignore
   import favicon from '$lib/assets/favicon.svg';
+  import SiteHeader from '$lib/components/SiteHeader.svelte';
 
-  let { children } = $props();
+  let { children, data } = $props();
 </script>
 
 <svelte:head>
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-<nav>
-  <a href="/">Home</a>
-  <a href="/observations">Observations</a>
-  <a href="/notifications">Notifications</a>
-</nav>
+<SiteHeader signedIn={data.userId !== undefined} />
 
 {@render children?.()}

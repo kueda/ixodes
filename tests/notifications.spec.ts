@@ -46,6 +46,7 @@ async function mockInat(
     { name: 'inat_jwt', value: jwt, url: 'http://localhost:5173' }
   ]);
   await page.route('**/api/notifications', route => route.fulfill({ json: { updates, atLimit: false } }));
+  await page.route('**/api/notifications/count', route => route.fulfill({ json: { count: 0 } }));
   await page.route('**/api/observations/*/viewed_updates', route => {
     const id = Number(route.request().url().match(/observations\/(\d+)/)?.[1]);
     if (failingIds.includes(id)) return route.fulfill({ status: 500 });
@@ -64,16 +65,16 @@ async function mockInat(
 
 const rows = (page: Page) => page.locator('.notification-group');
 
-test('asks logged out users to log in', async ({ page }) => {
+test('asks signed out users to sign in', async ({ page }) => {
   await page.goto('/notifications');
-  await expect(page.getByRole('link', { name: 'Log in with iNaturalist' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in with iNaturalist' })).toBeVisible();
 });
 
-test('shows a login prompt when the login has expired', async ({ page }) => {
+test('asks to sign in again when the sign-in has expired', async ({ page }) => {
   await mockInat(page);
   await page.route('**/api/notifications', route => route.fulfill({ status: 401 }));
   await page.goto('/notifications');
-  await expect(page.getByText('Your login has expired.')).toBeVisible();
+  await expect(page.getByText('Your sign-in has expired.')).toBeVisible();
 });
 
 test('collapses by user and by observation', async ({ page }) => {

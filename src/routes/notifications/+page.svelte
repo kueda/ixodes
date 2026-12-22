@@ -24,6 +24,7 @@
     type NotificationItem,
     type Outcome
   } from '$lib/utils/notifications';
+  import { notificationCount, refreshNotificationCount } from '$lib/notificationCount.svelte';
   import { speciesOf } from '$lib/utils/taxonomy';
   import AttentionRow from './AttentionRow.svelte';
   import NotificationRow from './NotificationRow.svelte';
@@ -68,6 +69,7 @@
   let restGroups = $derived(view === 'user' ? groupByUser(rest) : groupByObservation(rest));
   let restObservationIds = $derived([...new Set(rest.map(i => i.observationId))]);
   let busy = $derived(loading || progress !== null);
+  let isEmpty = $derived(loaded && !busy && items.length === 0);
 
   onMount(() => {
     if (loggedIn) load();
@@ -116,6 +118,11 @@
     } finally {
       loading = false;
     }
+  }
+
+  function refresh() {
+    load();
+    refreshNotificationCount();
   }
 
   /** Find out how familiar the people who disagree with me are with what they suggested */
@@ -192,6 +199,7 @@
       }
       try {
         await markViewed(observationId);
+        refreshNotificationCount();
         outcomes[observationId] = { message: `${message} Marked as read.`, done: true };
       } catch {
         outcomes[observationId] = { message: `${message} Couldn't mark it as read.`, done: false };
@@ -242,6 +250,7 @@
         if (progress) progress.done += 1;
       }
     });
+    await refreshNotificationCount();
     progress = null;
     failedCount = failed.length;
     // There may be more unread notifications than we could load the first time
@@ -258,29 +267,18 @@
 </svelte:head>
 
 <main class="mx-auto max-w-3xl space-y-4 p-4">
-  <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-    <h1 class="h1">Notifications</h1>
-    {#if loggedIn}
-      <div class="flex gap-2">
-        <button type="button" class="btn btn-sm preset-tonal" disabled={busy} onclick={load}>
-          Refresh
-        </button>
-        <form method="POST" action="/auth/logout">
-          <button class="btn btn-sm preset-tonal">Log out</button>
-        </form>
-      </div>
-    {/if}
-  </header>
+  <!-- The site header shows which page this is -->
+  <h1 class="sr-only">Notifications</h1>
 
   {#if !loggedIn}
     {#if page.url.searchParams.get('login') === 'failed'}
-      <p class="card preset-tonal-error p-3" role="alert">Login failed. Please try again.</p>
+      <p class="card preset-tonal-error p-3" role="alert">Sign-in failed. Please try again.</p>
     {:else if loginExpired}
-      <p class="card preset-tonal-warning p-3" role="alert">Your login has expired.</p>
+      <p class="card preset-tonal-warning p-3" role="alert">Your sign-in has expired.</p>
     {/if}
-    <p>Log in with iNaturalist to see unread activity on observations you follow.</p>
+    <p>Sign in with iNaturalist to see unread activity on observations you follow.</p>
     <a class="btn preset-filled" href="/auth/login" data-sveltekit-reload>
-      Log in with iNaturalist
+      Sign in with iNaturalist
     </a>
   {:else}
     {#if atLimit}
@@ -327,17 +325,38 @@
       </p>
     {/if}
 
-    {#if loading}
-      <p role="status">Loading notifications…</p>
-    {:else if loaded && items.length === 0 && !progress}
-      <p>No unread notifications.</p>
+    <div class="flex items-center gap-4">
+      {#if prioritized.attention.length > 0}
+        <h2 class="h3" id="attention-heading">
+          Needs a look ({attentionCount})
+        </h2>
+      {:else if rest.length > 0}
+        <p>Nothing here looks like it needs a response.</p>
+      {:else if loading}
+        <p role="status">Loading notifications…</p>
+      {:else if isEmpty}
+        <p>No unread notifications.</p>
+      {/if}
+      <button
+        type="button"
+        class="btn btn-sm preset-tonal ml-auto shrink-0"
+        disabled={busy}
+        onclick={refresh}
+      >
+        Refresh
+      </button>
+    </div>
+
+    {#if isEmpty && notificationCount.value}
+      <p>
+        iNaturalist has {notificationCount.value.toLocaleString('en')} more that this page can't
+        show, because they aren't about observations.
+        <a class="anchor" href="https://www.inaturalist.org/home">See them on iNaturalist</a>
+      </p>
     {/if}
 
     {#if prioritized.attention.length > 0}
       <section class="space-y-2" class:opacity-50={loading} aria-labelledby="attention-heading">
-        <h2 class="h3" id="attention-heading">
-          Needs a look ({attentionCount})
-        </h2>
         <ul class="space-y-2">
           {#each clusters as { key, pair, groups } (key)}
             {@const remaining = groups.filter(g => !outcomes[g.observationIds[0]]?.done)}
@@ -371,8 +390,6 @@
           {/each}
         </ul>
       </section>
-    {:else if rest.length > 0}
-      <p>Nothing here looks like it needs a response.</p>
     {/if}
 
     {#if rest.length > 0}

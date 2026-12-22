@@ -4,5 +4,5 @@ import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = ({ cookies }) => {
   cookies.delete(JWT_COOKIE, { path: '/' });
-  redirect(303, '/notifications');
+  redirect(303, '/observations');
 };
