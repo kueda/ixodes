@@ -274,3 +274,26 @@ test('shows when results are limited to a map box, and clears it', async ({ page
   await page.getByLabel('SW Longitude').fill('0');
   await expect(box).toBeVisible();
 });
+
+test('the view switcher is readable in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toBeVisible();
+  // Lightness from 0 to 255, whatever format the color is in
+  const lightness = (property: string) => viewButton(page, 'Table').evaluate((el, property) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    let source: Element | null = el;
+    let color = getComputedStyle(source).getPropertyValue(property);
+    // Backgrounds come from the closest ancestor that has one
+    while (source && (color === 'rgba(0, 0, 0, 0)' || color === 'transparent')) {
+      source = source.parentElement;
+      if (source) color = getComputedStyle(source).getPropertyValue(property);
+    }
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    return (r + g + b) / 3;
+  }, property);
+  expect(await lightness('color') - await lightness('background-color')).toBeGreaterThan(120);
+});

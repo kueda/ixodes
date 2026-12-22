@@ -14,7 +14,7 @@
 </script>
 
 <SegmentedControl value={view} onValueChange={e => (view = e.value || 'cards')}>
-  <SegmentedControl.Control class="bg-white shadow-lg">
+  <SegmentedControl.Control class="bg-surface-50-950 shadow-lg">
     <SegmentedControl.Indicator />
     {#each views as { value, label, Icon } (value)}
       <SegmentedControl.Item {value}>
