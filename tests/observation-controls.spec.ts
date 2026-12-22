@@ -241,3 +241,36 @@ for (const width of [320, 360, 430]) {
     expect(await date.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 }
+
+test('shows when results are limited to a map box, and clears it', async ({ page }) => {
+  await mockApi(page);
+  const boxes: (string | null)[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/v1/observations' && !url.searchParams.has('return_bounds')) {
+      boxes.push(url.searchParams.get('nelat'));
+    }
+  });
+  await page.goto('/observations#taxon_id=6930&nelat=46&nelng=-117&swlat=42&swlng=-124');
+  await expect(page.locator('.observation')).toBeVisible();
+  const box = page.locator('aside').getByText('Inside map box');
+  await expect(box).toBeVisible();
+  expect(boxes).toEqual(['46']);
+
+  await page.getByRole('button', { name: 'Clear map box' }).click();
+  await expect(box).toBeHidden();
+  await expect.poll(() => boxes).toEqual(['46', null]);
+  await expect(page).not.toHaveURL(/nelat|nelng|swlat|swlng/);
+  await expect(page).toHaveURL(/taxon_id=6930/);
+
+  // The fields for the corners do the same thing
+  await page.getByRole('button', { name: '+ Show other place fields' }).click();
+  for (const [label, value] of [
+    ['NE Latitude', '46'], ['NE Longitude', '-117'], ['SW Latitude', '42']
+  ]) {
+    await page.getByLabel(label).fill(value);
+  }
+  await expect(box).toBeHidden();
+  await page.getByLabel('SW Longitude').fill('0');
+  await expect(box).toBeVisible();
+});
