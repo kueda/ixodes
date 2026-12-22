@@ -91,7 +91,7 @@
   {#if !theirTaxa.some(t => t.id === taxon.id)}
     <button
       type="button"
-      class="btn btn-sm preset-filled-secondary-50-950 shrink-0"
+      class="btn btn-xs preset-filled-secondary-50-950 shrink-0"
       aria-label="Add ID: {taxon.name}"
       {disabled}
       onclick={() => identify(taxon)}
@@ -182,7 +182,7 @@
     <h3 class="font-bold">
       Everyone's IDs
       {#if myIdentification.category === 'maverick'}
-        <span class="badge preset-tonal ml-1">Community disagrees with you</span>
+        <span class="badge text-xs preset-tonal ml-1">Community disagrees with you</span>
       {/if}
     </h3>
     <!-- The counts share a right-aligned column, so they line up like bullets -->

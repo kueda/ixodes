@@ -14,7 +14,7 @@
   }
 </script>
 
-<div class="field-group grid gap-4 card">
+<div class="grid gap-4 card">
   {@render children()}
 
   {#if expanded && expandedContent}

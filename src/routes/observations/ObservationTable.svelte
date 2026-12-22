@@ -2,7 +2,7 @@
   import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
   import TaxonName from '$lib/components/TaxonName.svelte';
   import ObservationDateTime from '$lib/components/ObservationDateTime.svelte';
-  import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
+  import { Avatar } from '@skeletonlabs/skeleton-svelte';
 
   let { observations } = $props();
 </script>
@@ -43,7 +43,7 @@
         <td>
           <div class="flex items-center gap-2">
             <a href="https://www.inaturalist.org/people/{obs.user.login}">
-              <Avatar class="size-8">
+              <Avatar class="size-8 preset-filled-surface-400-600">
                 <Avatar.Image src={obs.user.icon?.replace('thumb', 'medium')} />
                 <Avatar.Fallback>{obs.user.login[0]}</Avatar.Fallback>
               </Avatar>
@@ -61,11 +61,11 @@
         </td>
         <td>
           {#if obs.quality_grade === 'research'}
-            <span class="badge variant-filled-success">Research</span>
+            <span class="badge text-xs variant-filled-success">Research</span>
           {:else if obs.quality_grade === 'needs_id'}
-            <span class="badge variant-filled-warning">Needs ID</span>
+            <span class="badge text-xs variant-filled-warning">Needs ID</span>
           {:else}
-            <span class="badge variant-filled-surface">Casual</span>
+            <span class="badge text-xs variant-filled-surface">Casual</span>
           {/if}
         </td>
         <td>{obs.place_guess}</td>

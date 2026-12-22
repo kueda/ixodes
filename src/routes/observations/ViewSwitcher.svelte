@@ -1,31 +1,27 @@
 <script lang="ts">
-  import { Segment } from '@skeletonlabs/skeleton-svelte';
+  import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
   import { BookImage, Map, Sheet } from '@lucide/svelte';
 
   let { view = $bindable('cards') }: { view: string } = $props();
+
+  const views = [
+    { value: 'cards', label: 'Cards', Icon: BookImage },
+    { value: 'table', label: 'Table', Icon: Sheet },
+    { value: 'map', label: 'Map', Icon: Map }
+  ];
 </script>
 
-<Segment
-  value={view}
-  onValueChange={(e: { value: string | null }) => (view = e.value || 'cards')}
-  background="bg-white shadow-lg"
->
-  <Segment.Item value="cards">
-    <div class="flex flex-row gap-1 justify-center items-center">
-      <BookImage size={20} />
-      Cards
-    </div>
-  </Segment.Item>
-  <Segment.Item value="table">
-    <div class="flex flex-row gap-1 justify-center items-center">
-      <Sheet size={20} />
-      Table
-    </div>
-  </Segment.Item>
-  <Segment.Item value="map">
-    <div class="flex flex-row gap-1 justify-center items-center">
-      <Map size={20} />
-      Map
-    </div>
-  </Segment.Item>
-</Segment>
+<SegmentedControl value={view} onValueChange={e => (view = e.value || 'cards')}>
+  <SegmentedControl.Control class="bg-white shadow-lg">
+    <SegmentedControl.Indicator />
+    {#each views as { value, label, Icon } (value)}
+      <SegmentedControl.Item {value}>
+        <SegmentedControl.ItemText class="flex flex-row gap-1 justify-center items-center">
+          <Icon size={20} />
+          {label}
+        </SegmentedControl.ItemText>
+        <SegmentedControl.ItemHiddenInput />
+      </SegmentedControl.Item>
+    {/each}
+  </SegmentedControl.Control>
+</SegmentedControl>

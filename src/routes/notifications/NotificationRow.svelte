@@ -161,7 +161,7 @@
       disabled={disabled || confirming}
       onclick={handleMarkRead}
     >
-      <CheckCheck size={16} />
+      <CheckCheck />
       <span class="hidden sm:inline">Mark read</span>
     </button>
   </div>

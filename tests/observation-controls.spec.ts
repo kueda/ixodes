@@ -1,0 +1,108 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const mallard = {
+  id: 6930, name: 'Anas platyrhynchos', preferred_common_name: 'Mallard', rank: 'species',
+  rank_level: 10
+};
+const gadwall = {
+  id: 6933, name: 'Mareca strepera', preferred_common_name: 'Gadwall', rank: 'species',
+  rank_level: 10
+};
+
+/** Mocks the API and records the taxon_id of every observation search */
+async function mockApi(page: Page) {
+  const taxonIds: (string | null)[] = [];
+  await page.route('**api.inaturalist.org/v1/observations?**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    // The map asks for the bounds separately
+    if (!query.has('return_bounds')) taxonIds.push(query.get('taxon_id') || null);
+    return route.fulfill({
+      json: {
+        total_results: 1,
+        results: [{
+          id: 1, taxon: mallard, user: { id: 1, login: 'user1', icon: null }, photos: [],
+          sounds: [], comments: [], votes: [], identifications: [], quality_grade: 'research',
+          observed_on: '2025-10-01', created_at: '2025-10-01T12:00:00Z'
+        }]
+      }
+    });
+  });
+  await page.route('**api.inaturalist.org/v1/search?**', route => route.fulfill({
+    json: {
+      total_results: 2,
+      results: [mallard, gadwall].map(taxon => ({ type: 'Taxon', taxon, record: taxon }))
+    }
+  }));
+  await page.route('**api.inaturalist.org/v1/taxa/**', route => route.fulfill({
+    json: { total_results: 1, results: [mallard] }
+  }));
+  return taxonIds;
+}
+
+const taxonInput = (page: Page) => page.getByPlaceholder('Taxon');
+const options = (page: Page) => page.getByRole('listbox').getByRole('option');
+const viewButton = (page: Page, name: string) => page.locator('main label', { hasText: name });
+
+test.describe('Search chooser', () => {
+  test('searches, selects, and clears', async ({ page }) => {
+    const taxonIds = await mockApi(page);
+    await page.goto('/observations');
+    await expect(page.locator('.observation')).toHaveCount(1);
+    await taxonInput(page).pressSequentially('duck');
+    await expect(options(page)).toHaveCount(2);
+    await options(page).filter({ hasText: 'Gadwall' }).click();
+    await expect(taxonInput(page)).toHaveValue(/Gadwall/);
+    await expect(options(page).filter({ hasText: 'Gadwall' })).toBeHidden();
+    await expect.poll(() => taxonIds.at(-1)).toBe('6933');
+    await expect(page).toHaveURL(/taxon_id=6933/);
+
+    await page.getByRole('button', { name: 'Clear value' }).click();
+    await expect(taxonInput(page)).toHaveValue('');
+    await expect.poll(() => taxonIds.at(-1)).toBe(null);
+    await expect(page).not.toHaveURL(/taxon_id/);
+  });
+
+  test('can be used from the keyboard', async ({ page }) => {
+    const taxonIds = await mockApi(page);
+    await page.goto('/observations');
+    await expect(page.locator('.observation')).toHaveCount(1);
+    await taxonInput(page).pressSequentially('duck');
+    await expect(options(page)).toHaveCount(2);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => taxonIds.at(-1)).toBe('6930');
+  });
+
+  test('shows the options on top of the fields below', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/observations');
+    await expect(page.locator('.observation')).toHaveCount(1);
+    await taxonInput(page).pressSequentially('duck');
+    await expect(options(page)).toHaveCount(2);
+    const place = (await page.getByPlaceholder('Place').boundingBox())!;
+    const isListOnTop = await page.evaluate(([x, y]) => (
+      !!document.elementFromPoint(x, y)?.closest('[role="listbox"]')
+    ), [place.x + place.width / 2, place.y + place.height / 2]);
+    expect(isListOnTop).toBe(true);
+  });
+
+  test('shows the taxon from the URL', async ({ page }) => {
+    const taxonIds = await mockApi(page);
+    await page.goto('/observations#taxon_id=6930');
+    await expect(taxonInput(page)).toHaveValue(/Mallard/);
+    expect(taxonIds[0]).toBe('6930');
+  });
+});
+
+test('switches views', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toBeVisible();
+  await viewButton(page, 'Table').click();
+  await expect(page.locator('table tbody tr')).toBeVisible();
+  await expect(page.locator('.observation')).toBeHidden();
+  await expect(page).toHaveURL(/_view=table/);
+  await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked();
+  await viewButton(page, 'Cards').click();
+  await expect(page.locator('.observation')).toBeVisible();
+});

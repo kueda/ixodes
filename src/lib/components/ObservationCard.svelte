@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Avatar } from '@skeletonlabs/skeleton-svelte/composed';
   import TaxonName from '$lib/components/TaxonName.svelte';
   import ObservationMediaThumbnail from '$lib/components/ObservationMediaThumbnail.svelte';
   import { MessageSquare, HandHelping, Heart } from '@lucide/svelte';

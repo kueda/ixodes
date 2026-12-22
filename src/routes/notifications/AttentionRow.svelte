@@ -110,9 +110,9 @@
       <div class="flex flex-wrap items-center gap-2">
         <a class="font-bold hover:underline" href={url}>{label}</a>
         {#if unlisted.length > 0}
-          <span class="badge {REASON_CLASSES.disagreement}">{REASON_LABELS.disagreement}</span>
+          <span class="badge text-xs {REASON_CLASSES.disagreement}">{REASON_LABELS.disagreement}</span>
           {#if unlisted.some(i => i.replied)}
-            <span class="badge preset-tonal-success">You replied</span>
+            <span class="badge text-xs preset-tonal-success">You replied</span>
           {/if}
         {/if}
       </div>
@@ -121,7 +121,7 @@
           <li class="space-y-1">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               {#if item.reason}
-                <span class="badge {REASON_CLASSES[item.reason]}">{REASON_LABELS[item.reason]}</span>
+                <span class="badge text-xs {REASON_CLASSES[item.reason]}">{REASON_LABELS[item.reason]}</span>
               {/if}
               <span>
                 <strong>{item.user?.login ?? 'Unknown user'}</strong>
@@ -131,7 +131,7 @@
                 {formatRelativeDate(item.createdAt)}
               </time>
               {#if item.replied}
-                <span class="badge preset-tonal-success">You replied</span>
+                <span class="badge text-xs preset-tonal-success">You replied</span>
               {/if}
             </div>
             {#if item.body}
@@ -169,7 +169,7 @@
       {disabled}
       onclick={() => onMarkRead(group.observationIds)}
     >
-      <CheckCheck size={16} />
+      <CheckCheck />
       <span class="hidden sm:inline">Mark read</span>
     </button>
   </li>
