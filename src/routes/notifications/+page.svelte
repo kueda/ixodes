@@ -263,7 +263,7 @@
 </script>
 
 <svelte:head>
-  <title>Notifications</title>
+  <title>Notifications | Ixodes</title>
 </svelte:head>
 
 <main class="mx-auto max-w-3xl space-y-4 p-4">

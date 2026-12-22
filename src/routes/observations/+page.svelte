@@ -191,6 +191,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Observations | Ixodes</title>
+</svelte:head>
+
 {#snippet status()}
   {#if loading}
     Loading...

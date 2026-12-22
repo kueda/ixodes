@@ -48,6 +48,18 @@ test('only names the current page in the header', async ({ page }) => {
   }
 });
 
+test('each page has its own title', async ({ page }) => {
+  await page.goto('/observations');
+  await expect(page).toHaveTitle('Observations | Ixodes');
+  // Without reloading
+  await notificationsLink(page).click();
+  await expect(page).toHaveTitle('Notifications | Ixodes');
+  await header(page).getByRole('link', { name: 'Observations' }).click();
+  await expect(page).toHaveTitle('Observations | Ixodes');
+  await page.goto('/nonexistent');
+  await expect(page).toHaveTitle('Not Found | Ixodes');
+});
+
 test('offers to sign in and shows no count when signed out', async ({ page }) => {
   let requested = false;
   await page.route('**/api/notifications/count', route => {
