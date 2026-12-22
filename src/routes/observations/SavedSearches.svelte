@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
+  import Save from '@lucide/svelte/icons/save';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { onMount } from 'svelte';
   import {
@@ -38,11 +39,22 @@
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
     if (!trimmedName || !query) return;
+    if (save(trimmedName)) close();
+  }
+
+  function save(searchName: string): boolean {
     try {
-      saveSearch({ name: trimmedName, query });
-      close();
+      saveSearch({ name: searchName, query });
+      return true;
     } catch (error) {
       alert(`Couldn't save this search: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  function handleUpdate(searchName: string) {
+    if (confirm(`Replace the filters in "${searchName}" with the current ones?`)) {
+      save(searchName);
     }
   }
 
@@ -68,6 +80,16 @@
             onclick={() => onSelect(search.query)}
           >
             <span class="truncate">{search.name}</span>
+          </button>
+          <button
+            type="button"
+            class="btn-icon btn-icon-sm shrink-0"
+            aria-label="Update {search.name}"
+            title="Update with the current filters"
+            disabled={!query || search.query === query}
+            onclick={() => handleUpdate(search.name)}
+          >
+            <Save />
           </button>
           <button
             type="button"

@@ -221,3 +221,40 @@ test('keeps the filters open after clearing them on a phone', async ({ page }) =
   await expect(taxonInput(page)).toBeVisible();
   await expect(taxonInput(page)).toHaveValue('');
 });
+
+test('updates a saved search with the current filters', async ({ page }) => {
+  const searches = await mockApi(page);
+  await open(page, '#taxon_id=6933');
+  await save(page, 'Gadwalls');
+  await open(page, '#taxon_id=6930');
+  await save(page, 'Ducks');
+  const update = section(page).getByRole('button', { name: 'Update Ducks' });
+  // It already has these filters
+  await expect(update).toBeDisabled();
+
+  await page.getByRole('radio', { name: 'RG' }).check();
+  await expect(saved(page, 'Ducks')).not.toHaveAttribute('aria-current');
+  page.once('dialog', dialog => dialog.dismiss());
+  await update.click();
+  await expect(saved(page, 'Ducks')).not.toHaveAttribute('aria-current');
+
+  let message = '';
+  page.once('dialog', dialog => {
+    message = dialog.message();
+    return dialog.accept();
+  });
+  await update.click();
+  await expect(saved(page, 'Ducks')).toHaveAttribute('aria-current', 'true');
+  expect(message).toContain('Ducks');
+  await expect(update).toBeDisabled();
+
+  // There's nothing to update it with
+  await open(page);
+  await expect(update).toBeDisabled();
+  await saved(page, 'Ducks').click();
+  await expect.poll(() => searches.at(-1)!.get('quality_grade')).toBe('research');
+  expect(searches.at(-1)!.get('taxon_id')).toBe('6930');
+  await saved(page, 'Gadwalls').click();
+  await expect.poll(() => searches.at(-1)!.get('taxon_id')).toBe('6933');
+  expect(searches.at(-1)!.get('quality_grade') || null).toBeNull();
+});
