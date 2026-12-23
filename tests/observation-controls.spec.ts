@@ -66,6 +66,51 @@ test.describe('Search chooser', () => {
     await expect(page).not.toHaveURL(/taxon_id/);
   });
 
+  test('names the types of places', async ({ page }) => {
+    await mockApi(page);
+    const places = [
+      { id: 14, display_name: 'California, US', place_type: 8 },
+      { id: 54181, display_name: 'UC Berkeley', place_type: 20 },
+      { id: 96034, display_name: 'California (custom)', place_type: null },
+      { id: 1, display_name: 'Somewhere new', place_type: 9999 }
+    ];
+    await page.route('**api.inaturalist.org/v1/search?**', route => route.fulfill({
+      json: {
+        total_results: places.length,
+        results: places.map(place => ({ type: 'Place', place, record: place }))
+      }
+    }));
+    await page.goto('/observations');
+    await expect(page.locator('.observation')).toHaveCount(1);
+    await page.getByPlaceholder('Place', { exact: true }).pressSequentially('cal');
+    await expect(options(page)).toHaveText([
+      /^\s*California, US\s+State\s*$/,
+      /^\s*UC Berkeley\s+Point of Interest\s*$/,
+      /^\s*California \(custom\)\s*$/,
+      /^\s*Somewhere new\s*$/
+    ]);
+  });
+
+  test('shows the name of the chosen place without its ID', async ({ page }) => {
+    await mockApi(page);
+    const place = { id: 14, display_name: 'California, US', place_type: 8 };
+    await page.route('**api.inaturalist.org/v1/search?**', route => route.fulfill({
+      json: { total_results: 1, results: [{ type: 'Place', place, record: place }] }
+    }));
+    await page.route('**api.inaturalist.org/v1/places/**', route => route.fulfill({
+      json: { total_results: 1, results: [place] }
+    }));
+    await page.goto('/observations');
+    await expect(page.locator('.observation')).toHaveCount(1);
+    const input = page.getByPlaceholder('Place', { exact: true });
+    await input.pressSequentially('cal');
+    await options(page).click();
+    await expect(input).toHaveValue('California, US');
+    await expect(page).toHaveURL(/place_id=14/);
+    await page.reload();
+    await expect(input).toHaveValue('California, US');
+  });
+
   test('can be used from the keyboard', async ({ page }) => {
     const taxonIds = await mockApi(page);
     await page.goto('/observations');

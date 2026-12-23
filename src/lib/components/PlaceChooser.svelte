@@ -1,6 +1,7 @@
 <script lang="ts">
   import MapPin from '@lucide/svelte/icons/map-pin';
   import SearchChooser from './SearchChooser.svelte';
+  import { PLACE_TYPES } from '$lib/placeTypes';
   import type { SearchResult, Place } from '$lib/types/inaturalist';
   import type { ComboboxItem } from '$lib/types/ui';
 
@@ -15,7 +16,7 @@
   const mapPlaceResult = (result: SearchResult): ComboboxItem => {
     const place = (result.place || result.record) as Place;
     return {
-      label: `${place.display_name} (${place.id})`,
+      label: place.display_name,
       value: place.id.toString(),
       item: place
     };
@@ -51,9 +52,9 @@
         <div class="line-clamp-1 text-ellipsis font-semibold">
           {place?.display_name || item.label}
         </div>
-        {#if place?.place_type}
-          <div class="line-clamp-1 text-ellipsis text-sm capitalize">
-            {place.place_type}
+        {#if place?.place_type && PLACE_TYPES[place.place_type]}
+          <div class="line-clamp-1 text-ellipsis text-sm">
+            {PLACE_TYPES[place.place_type]}
           </div>
         {/if}
       </div>

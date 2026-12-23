@@ -22,7 +22,7 @@ export interface Place {
   id: number;
   name: string;
   display_name: string;
-  place_type: number;
+  place_type: number | null;
   bbox_area?: number;
   location?: string;
 }
