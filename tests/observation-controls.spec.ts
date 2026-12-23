@@ -297,3 +297,35 @@ test('the view switcher is readable in dark mode', async ({ page }) => {
   }, property);
   expect(await lightness('color') - await lightness('background-color')).toBeGreaterThan(120);
 });
+
+test('quality grades can be combined', async ({ page }) => {
+  await mockApi(page);
+  const grades: (string | null)[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/v1/observations' && !url.searchParams.has('return_bounds')) {
+      grades.push(url.searchParams.get('quality_grade') || null);
+    }
+  });
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toBeVisible();
+  const box = (name: string) => (
+    page.getByRole('group', { name: 'Quality Grade' }).getByRole('checkbox', { name })
+  );
+  await box('Needs ID').check();
+  await expect.poll(() => grades.at(-1)).toBe('needs_id');
+  // The same order no matter which was first, so that saved searches match
+  await box('RG').check();
+  await expect.poll(() => grades.at(-1)).toBe('research,needs_id');
+
+  await page.reload();
+  await expect(box('RG')).toBeChecked();
+  await expect(box('Needs ID')).toBeChecked();
+  await expect(box('Casual')).not.toBeChecked();
+
+  await box('RG').uncheck();
+  await expect.poll(() => grades.at(-1)).toBe('needs_id');
+  await box('Needs ID').uncheck();
+  await expect.poll(() => grades.at(-1)).toBe(null);
+  await expect(page).not.toHaveURL(/quality_grade/);
+});

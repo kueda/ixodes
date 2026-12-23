@@ -95,7 +95,7 @@ test('clears the fields a saved search does not use', async ({ page }) => {
   await open(page, '#taxon_id=6933');
   await expect(taxonInput(page)).toHaveValue(/Gadwall/);
   await saved(page, 'Needs ID').click();
-  await expect(page.getByRole('radio', { name: 'Needs ID' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Needs ID' })).toBeChecked();
   await expect(taxonInput(page)).toHaveValue('');
 });
 
@@ -103,7 +103,7 @@ test('only offers to save when there is something to save', async ({ page }) => 
   await mockApi(page);
   await open(page);
   await expect(saveButton(page)).toBeDisabled();
-  await page.getByRole('radio', { name: 'RG' }).check();
+  await page.getByRole('checkbox', { name: 'RG' }).check();
   await expect(saveButton(page)).toBeEnabled();
   await saveButton(page).click();
   await expect(page.getByLabel('Name')).toBeFocused();
@@ -162,7 +162,7 @@ test('shows the observations after picking a saved search on a phone', async ({ 
   const name = 'A very long name for a search that could never fit on one line of a phone';
   await save(page, name);
   expect(await page.locator('aside').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
-  await page.getByRole('radio', { name: 'RG' }).check();
+  await page.getByRole('checkbox', { name: 'RG' }).check();
   await saved(page, name).click();
   await expect(page.locator('.observation')).toBeVisible();
   await expect(filters).toHaveAttribute('aria-expanded', 'false');
@@ -197,7 +197,7 @@ test('clears all the filters at once', async ({ page }) => {
   await expect(taxonInput(page)).toHaveValue('');
   await expect(page.getByLabel('Observed on')).toHaveValue('');
   await expect(page.getByLabel('NE Latitude')).toHaveValue('');
-  await expect(page.locator('aside').getByRole('radio', { name: 'Any' }).first()).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Needs ID' })).not.toBeChecked();
   await expect(saved(page, 'Mallards')).not.toHaveAttribute('aria-current');
   // It only clears filters
   await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked();
@@ -232,7 +232,7 @@ test('updates a saved search with the current filters', async ({ page }) => {
   // It already has these filters
   await expect(update).toBeDisabled();
 
-  await page.getByRole('radio', { name: 'RG' }).check();
+  await page.getByRole('checkbox', { name: 'RG' }).check();
   await expect(saved(page, 'Ducks')).not.toHaveAttribute('aria-current');
   page.once('dialog', dialog => dialog.dismiss());
   await update.click();
