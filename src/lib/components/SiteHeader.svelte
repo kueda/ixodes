@@ -68,7 +68,7 @@
         </button>
       </form>
     {:else}
-      <a class="btn btn-sm preset-filled" href="/auth/login" data-sveltekit-reload>Sign in</a>
+      <a class="btn btn-sm preset-filled" href="/auth/login">Sign in</a>
     {/if}
   </div>
 </header>

@@ -1,19 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('$env/dynamic/private', () => ({
-  env: {
-    INAT_CLIENT_ID: 'client',
-    INAT_CLIENT_SECRET: 'secret',
-    INAT_REDIRECT_URL: 'http://localhost:5173/auth/callback'
-  }
-}));
-
 import {
   addIdentification,
-  authorizeUrl,
   fetchNotificationCount,
   fetchUnreadUpdates,
-  getJwt,
   jwtUserId,
   markObservationViewed,
   setIdentificationCurrent
@@ -22,31 +12,6 @@ import {
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
-
-describe('authorizeUrl', () => {
-  it('requests write scope and never exposes the secret', () => {
-    const url = new URL(authorizeUrl('abc'));
-    expect(url.origin + url.pathname).toBe('https://www.inaturalist.org/oauth/authorize');
-    expect(url.searchParams.get('scope')).toBe('write');
-    expect(url.searchParams.get('state')).toBe('abc');
-    expect(url.href).not.toContain('secret');
-  });
-});
-
-describe('getJwt', () => {
-  it('swaps the code for an access token, then a JWT', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(json({ access_token: 'oauth' }))
-      .mockResolvedValueOnce(json({ api_token: 'jwt' }));
-    await expect(getJwt('code', fetchMock)).resolves.toBe('jwt');
-    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer oauth');
-  });
-
-  it('fails when iNat rejects the code', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json({}, 401));
-    await expect(getJwt('code', fetchMock)).rejects.toMatchObject({ status: 401 });
-  });
-});
 
 describe('fetchUnreadUpdates', () => {
   it('always asks iNat not to mark the updates as viewed', async () => {

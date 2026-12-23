@@ -22,6 +22,8 @@ export default defineConfig({
 
   webServer: {
     command: 'npm run dev',
+    // Signing in needs an ID, but the tests never send it to iNat
+    env: { PUBLIC_INAT_CLIENT_ID: 'test' },
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
   },

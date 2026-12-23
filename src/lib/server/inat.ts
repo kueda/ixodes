@@ -1,4 +1,3 @@
-import { env } from '$env/dynamic/private';
 import type { UnreadUpdates, UpdateAction } from '$lib/types/inaturalist';
 
 const SITE_URL = 'https://www.inaturalist.org';
@@ -6,9 +5,6 @@ const API_URL = 'https://api.inaturalist.org/v1';
 const API_V2_URL = 'https://api.inaturalist.org/v2';
 
 export const JWT_COOKIE = 'inat_jwt';
-export const STATE_COOKIE = 'inat_oauth_state';
-// iNat's JWTs expire after 24 hours
-export const JWT_MAX_AGE = 60 * 60 * 24;
 
 export class InatError extends Error {
   constructor(public status: number, message: string) {
@@ -23,42 +19,6 @@ async function request(fetchFn: typeof fetch, url: string, init: RequestInit): P
   if (response.ok) return response;
   const status = response.status >= 300 && response.status < 400 ? 401 : response.status;
   throw new InatError(status, `iNaturalist responded with ${response.status}`);
-}
-
-function redirectUrl(): string {
-  return env.INAT_REDIRECT_URL ?? '';
-}
-
-export function authorizeUrl(state: string): string {
-  const params = new URLSearchParams({
-    client_id: env.INAT_CLIENT_ID ?? '',
-    redirect_uri: redirectUrl(),
-    response_type: 'code',
-    scope: 'write',
-    state
-  });
-  return `${SITE_URL}/oauth/authorize?${params}`;
-}
-
-export async function getJwt(code: string, fetchFn: typeof fetch): Promise<string> {
-  const tokenResponse = await request(fetchFn, `${SITE_URL}/oauth/token`, {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-    body: new URLSearchParams({
-      client_id: env.INAT_CLIENT_ID ?? '',
-      client_secret: env.INAT_CLIENT_SECRET ?? '',
-      code,
-      redirect_uri: redirectUrl(),
-      grant_type: 'authorization_code'
-    })
-  });
-  const { access_token: accessToken } = await tokenResponse.json();
-  const jwtResponse = await request(fetchFn, `${SITE_URL}/users/api_token`, {
-    headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` }
-  });
-  const { api_token: jwt } = await jwtResponse.json();
-  if (!jwt) throw new InatError(502, 'iNaturalist did not return an API token');
-  return jwt;
 }
 
 /** Withdraw an identification, or restore one that was withdrawn */

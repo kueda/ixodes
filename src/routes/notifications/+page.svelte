@@ -277,7 +277,7 @@
       <p class="card preset-tonal-warning p-3" role="alert">Your sign-in has expired.</p>
     {/if}
     <p>Sign in with iNaturalist to see unread activity on observations you follow.</p>
-    <a class="btn preset-filled" href="/auth/login" data-sveltekit-reload>
+    <a class="btn preset-filled" href="/auth/login">
       Sign in with iNaturalist
     </a>
   {:else}
