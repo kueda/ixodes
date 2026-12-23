@@ -42,20 +42,20 @@ async function mockInat(
   { updates = lowPriority, failingIds = [] as number[], extra = [] as object[] } = {}
 ) {
   const marked: number[] = [];
-  await page.context().addCookies([
-    { name: 'inat_jwt', value: jwt, url: 'http://localhost:5173' }
-  ]);
-  await page.route('**/api/notifications', route => route.fulfill({ json: { updates, atLimit: false } }));
-  await page.route('**/api/notifications/count', route => route.fulfill({ json: { count: 0 } }));
-  await page.route('**/api/observations/*/viewed_updates', route => {
+  await page.addInitScript(value => localStorage.setItem('ixodes.jwt', value), jwt);
+  await page.route('**/users/new_updates.json?**', route => route.fulfill({ json: updates }));
+  await page.route('**/v2/users/notification_counts', route => (
+    route.fulfill({ json: { updates_count: 0 } })
+  ));
+  await page.route('**api.inaturalist.org/v1/observations/**', route => {
+    expect(new URL(route.request().url()).searchParams.get('per_page')).toBe('200');
+    return route.fulfill({ json: { total_results: 3, results: [...observations, ...extra] } });
+  });
+  await page.route('**/v1/observations/*/viewed_updates', route => {
     const id = Number(route.request().url().match(/observations\/(\d+)/)?.[1]);
     if (failingIds.includes(id)) return route.fulfill({ status: 500 });
     marked.push(id);
     return route.fulfill({ status: 204 });
-  });
-  await page.route('**api.inaturalist.org/v1/observations/**', route => {
-    expect(new URL(route.request().url()).searchParams.get('per_page')).toBe('200');
-    return route.fulfill({ json: { total_results: 3, results: [...observations, ...extra] } });
   });
   await page.route('**api.inaturalist.org/v1/identifications/identifiers?**', route => (
     route.fulfill({ json: { total_results: 1, results: [{ user_id: 1, count: 240 }] } })
@@ -72,8 +72,11 @@ test('asks signed out users to sign in', async ({ page }) => {
 
 test('asks to sign in again when the sign-in has expired', async ({ page }) => {
   await mockInat(page);
-  await page.route('**/api/notifications', route => route.fulfill({ status: 401 }));
-  await page.goto('/notifications');
+  await page.goto('/notifications?by=observation');
+  await expect(rows(page)).toHaveCount(3);
+  const expired = `x.${btoa(JSON.stringify({ user_id: me.id, exp: 1 }))}.x`;
+  await page.evaluate(value => localStorage.setItem('ixodes.jwt', value), expired);
+  await page.getByRole('button', { name: 'Mark Common 1 as read' }).click();
   await expect(page.getByText('Your sign-in has expired.')).toBeVisible();
 });
 
@@ -219,18 +222,17 @@ test('marking everything else as read leaves what needs a look', async ({ page }
 test('loads the next batch after marking when iNat had more', async ({ page }) => {
   await mockInat(page);
   let requests = 0;
-  await page.route('**/api/notifications', route => {
+  await page.route('**/users/new_updates.json?**', route => {
     requests += 1;
+    // Each batch takes three requests, and 200 updates is as many as iNat returns
     return route.fulfill({
-      json: requests === 1
-        ? { updates: [lowPriority[4]], atLimit: true }
-        : { updates: [lowPriority[2]], atLimit: false }
+      json: requests <= 3 ? Array(200).fill(lowPriority[4]) : [lowPriority[2]]
     });
   });
   await page.goto('/notifications?by=observation');
   await page.getByRole('button', { name: 'Mark Common 3 as read' }).click();
   await expect(rows(page).first()).toContainText('Common 2');
-  expect(requests).toBe(2);
+  expect(requests).toBe(6);
 });
 
 test('marks one observation as read', async ({ page }) => {
@@ -269,7 +271,7 @@ test('marks several at once and can stop partway through', async ({ page }) => {
   const started: string[] = [];
   let respond = () => {};
   const responding = new Promise<void>(resolve => { respond = resolve; });
-  await page.route('**/api/observations/*/viewed_updates', async route => {
+  await page.route('**/v1/observations/*/viewed_updates', async route => {
     started.push(route.request().url());
     await responding;
     await route.fulfill({ status: 204 });
@@ -326,7 +328,7 @@ async function mockDisagreement(page: Page, { comments = [] as object[], status 
     }]
   });
   const sent: unknown[] = [];
-  await page.route('**/api/identifications**', route => {
+  await page.route(/\/v1\/identifications(\/\d+)?$/, route => {
     const request = route.request();
     sent.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()]);
     return route.fulfill({ status });
@@ -381,8 +383,8 @@ test('withdraws my ID, marks it read, and can undo', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Withdraw my ID' })).toBeVisible();
   expect(sent).toEqual([
-    ['PUT', '/api/identifications/901', { current: false }],
-    ['PUT', '/api/identifications/901', { current: true }]
+    ['PUT', '/v1/identifications/901', { identification: { current: false } }],
+    ['PUT', '/v1/identifications/901', { identification: { current: true } }]
   ]);
 });
 
@@ -390,7 +392,9 @@ test('agrees without asking about disagreement', async ({ page }) => {
   const { sent } = await mockDisagreement(page);
   await page.getByRole('button', { name: 'Agree with Gadwall' }).click();
   await expect(page.getByText('You changed your ID to Gadwall.')).toBeVisible();
-  expect(sent).toEqual([['POST', '/api/identifications', { observationId: 9, taxonId: 16 }]]);
+  expect(sent).toEqual([
+    ['POST', '/v1/identifications', { identification: { observation_id: 9, taxon_id: 16 } }]
+  ]);
 });
 
 for (const [answer, disagreement] of [["I don't know", false], ['No, but', true]] as const) {
@@ -401,7 +405,9 @@ for (const [answer, disagreement] of [["I don't know", false], ['No, but', true]
     await page.getByRole('button', { name: answer }).click();
     await expect(page.getByText('You changed your ID to Anatidae.')).toBeVisible();
     expect(sent).toEqual([
-      ['POST', '/api/identifications', { observationId: 9, taxonId: 2, disagreement }]
+      ['POST', '/v1/identifications', {
+        identification: { observation_id: 9, taxon_id: 2, disagreement }
+      }]
     ]);
   });
 }

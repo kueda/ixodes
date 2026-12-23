@@ -8,7 +8,6 @@ export const STORAGE_KEY = 'ixodes.savedSearches';
 
 export const savedSearches = $state<{ list: SavedSearch[] }>({ list: [] });
 
-/** Only call this in the browser. The server has no localStorage, and shares modules. */
 export function loadSavedSearches(): void {
   try {
     savedSearches.list = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');

@@ -1,9 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const env = vi.hoisted(() => ({ PUBLIC_INAT_CLIENT_ID: 'client' }));
 vi.mock('$env/dynamic/public', () => ({ env }));
 
-import { authorizeUrl, codeChallenge, getJwt, randomToken, startLogin } from './auth';
+import {
+  authorizeUrl,
+  codeChallenge,
+  currentUserId,
+  getJwt,
+  randomToken,
+  startLogin,
+  storedJwt
+} from './auth';
 
 const REDIRECT_URL = 'http://localhost:5173/auth/callback';
 
@@ -89,5 +97,32 @@ describe('startLogin', () => {
       env.PUBLIC_INAT_CLIENT_ID = 'client';
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('the stored JWT', () => {
+  const token = (payload: object) => `x.${btoa(JSON.stringify(payload))}.y`;
+  const store = (jwt: string | null) => {
+    vi.stubGlobal('localStorage', { getItem: () => jwt });
+  };
+  const now = Date.now() / 1000;
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('says who is signed in until it expires', () => {
+    const jwt = token({ user_id: 7, exp: now + 60 });
+    store(jwt);
+    expect(currentUserId()).toBe(7);
+    expect(storedJwt()).toBe(jwt);
+  });
+
+  it.each([
+    ['expired', token({ user_id: 7, exp: now - 60 })],
+    ['missing', null],
+    ['malformed', 'junk']
+  ])('is ignored when %s', (_, jwt) => {
+    store(jwt);
+    expect(currentUserId()).toBeUndefined();
+    expect(storedJwt()).toBeUndefined();
   });
 });

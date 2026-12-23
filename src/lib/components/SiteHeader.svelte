@@ -1,6 +1,8 @@
 <script lang="ts">
   import LogOut from '@lucide/svelte/icons/log-out';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { signOut } from '$lib/auth';
   import Tick from '$lib/components/Tick.svelte';
   import { notificationCount, refreshNotificationCount } from '$lib/notificationCount.svelte';
 
@@ -9,6 +11,12 @@
   const REFRESH_MS = 5 * 60_000;
 
   let count = $derived(signedIn ? notificationCount.value ?? 0 : 0);
+
+  async function handleSignOut() {
+    signOut();
+    notificationCount.value = undefined;
+    await goto('/observations', { invalidateAll: true });
+  }
 
   $effect(() => {
     if (!signedIn) return;
@@ -57,16 +65,15 @@
   </nav>
   <div class="ml-auto shrink-0">
     {#if signedIn}
-      <form method="POST" action="/auth/logout">
-        <button
-          class="btn btn-sm px-1 hover:preset-tonal sm:px-2"
-          aria-label="Sign out"
-          title="Sign out"
-        >
-          <LogOut class="sm:hidden" />
-          <span class="hidden sm:inline">Sign out</span>
-        </button>
-      </form>
+      <button
+        class="btn btn-sm px-1 hover:preset-tonal sm:px-2"
+        aria-label="Sign out"
+        title="Sign out"
+        onclick={handleSignOut}
+      >
+        <LogOut class="sm:hidden" />
+        <span class="hidden sm:inline">Sign out</span>
+      </button>
     {:else}
       <a class="btn btn-sm preset-filled" href="/auth/login">Sign in</a>
     {/if}

@@ -11,7 +11,14 @@
   import ScientificName from '$lib/components/ScientificName.svelte';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import type { Observation, Taxon, UnreadUpdates } from '$lib/types/inaturalist';
+  import {
+    addIdentification,
+    fetchUnreadUpdates,
+    InatError,
+    markObservationViewed,
+    setIdentificationCurrent
+  } from '$lib/inat';
+  import type { Observation, Taxon } from '$lib/types/inaturalist';
   import {
     clusterByTaxonPair,
     groupByObservation,
@@ -92,18 +99,16 @@
     return observations;
   }
 
+  function isSignedOut(e: unknown) {
+    return e instanceof InatError && e.status === 401;
+  }
+
   async function load() {
     if (data.userId === undefined) return;
     loading = true;
     loadError = '';
     try {
-      const response = await fetch('/api/notifications');
-      if (response.status === 401) {
-        loginExpired = true;
-        return;
-      }
-      if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
-      const unread = await response.json() as UnreadUpdates;
+      const unread = await fetchUnreadUpdates();
       const ids = [...new Set(unread.updates.map(u => Number(u.resource_id)))];
       const observations = await fetchObservations(ids);
       items = resolveNotifications(unread.updates, observations, data.userId);
@@ -113,6 +118,10 @@
       loaded = true;
       loadIdCounts();
     } catch (e) {
+      if (isSignedOut(e)) {
+        loginExpired = true;
+        return;
+      }
       console.error('Error loading notifications:', e);
       loadError = (e as Error).message || 'Something went wrong';
     } finally {
@@ -146,28 +155,21 @@
   }
 
   async function markViewed(observationId: number) {
-    const response = await fetch(`/api/observations/${observationId}/viewed_updates`, {
-      method: 'PUT'
-    });
-    if (response.status === 401) {
-      loginExpired = true;
-      controller?.abort();
+    try {
+      await markObservationViewed(observationId);
+    } catch (e) {
+      if (isSignedOut(e)) {
+        loginExpired = true;
+        controller?.abort();
+      }
+      throw e;
     }
-    if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
   }
 
-  async function send(method: string, url: string, body: object) {
-    const response = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (response.status === 401) loginExpired = true;
-    if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
-  }
-
-  function myIdentificationId(group: NotificationGroup) {
-    return group.items.find(i => i.myIdentification)?.myIdentification?.id;
+  function setMyIdentificationCurrent(group: NotificationGroup, current: boolean) {
+    const id = group.items.find(i => i.myIdentification)?.myIdentification?.id;
+    if (id === undefined) throw new Error("Couldn't find your ID");
+    return setIdentificationCurrent(id, current);
   }
 
   /** Do something to an observation, ignoring repeated clicks until it's done */
@@ -178,6 +180,7 @@
     try {
       await action();
     } catch (e) {
+      if (isSignedOut(e)) loginExpired = true;
       actionErrors[observationId] = `That didn't work: ${(e as Error).message}`;
     } finally {
       pending[observationId] = false;
@@ -209,13 +212,13 @@
 
   function withdraw(group: NotificationGroup) {
     return changeIdentification(group, 'You withdrew your ID.', () => (
-      send('PUT', `/api/identifications/${myIdentificationId(group)}`, { current: false })
+      setMyIdentificationCurrent(group, false)
     ));
   }
 
   function identify(group: NotificationGroup, taxon: Taxon, disagreement?: boolean) {
     return changeIdentification(group, `You changed your ID to ${taxonLabel(taxon)}.`, () => (
-      send('POST', '/api/identifications', {
+      addIdentification({
         observationId: group.observationIds[0], taxonId: taxon.id, disagreement
       })
     ));
@@ -225,7 +228,7 @@
   function undo(group: NotificationGroup) {
     const observationId = group.observationIds[0];
     return act(observationId, async () => {
-      await send('PUT', `/api/identifications/${myIdentificationId(group)}`, { current: true });
+      await setMyIdentificationCurrent(group, true);
       delete outcomes[observationId];
     });
   }

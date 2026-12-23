@@ -25,10 +25,10 @@ async function mockInat(
     seen.bearer = route.request().headers().authorization;
     return route.fulfill({ headers: cors, json: { api_token: jwt } });
   });
-  await page.route('**/api/notifications', route => (
-    route.fulfill({ json: { updates: [], atLimit: false } })
+  await page.route('**/users/new_updates.json?**', route => route.fulfill({ json: [] }));
+  await page.route('**/v2/users/notification_counts', route => (
+    route.fulfill({ json: { updates_count: 0 } })
   ));
-  await page.route('**/api/notifications/count', route => route.fulfill({ json: { count: 0 } }));
   return seen;
 }
 

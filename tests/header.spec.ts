@@ -3,14 +3,12 @@ import { test, expect, type Page } from '@playwright/test';
 const jwt = `x.${btoa(JSON.stringify({ user_id: 99 }))}.x`;
 
 async function signIn(page: Page, counts: number[]) {
-  await page.context().addCookies([
-    { name: 'inat_jwt', value: jwt, url: 'http://localhost:5173' }
-  ]);
+  await page.addInitScript(value => localStorage.setItem('ixodes.jwt', value), jwt);
   let requests = 0;
-  await page.route('**/api/notifications/count', route => {
+  await page.route('**/v2/users/notification_counts', route => {
     const count = counts[Math.min(requests, counts.length - 1)];
     requests += 1;
-    return route.fulfill({ json: { count } });
+    return route.fulfill({ json: { updates_count: count } });
   });
   return () => requests;
 }
@@ -24,8 +22,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**api.inaturalist.org/**', route => (
     route.fulfill({ json: { total_results: 0, results: [] } })
   ));
-  await page.route('**/api/notifications', route => (
-    route.fulfill({ json: { updates: [], atLimit: false } })
+  await page.route('**/users/new_updates.json?**', route => (
+    route.fulfill({ json: [] })
   ));
 });
 
@@ -62,7 +60,7 @@ test('each page has its own title', async ({ page }) => {
 
 test('offers to sign in and shows no count when signed out', async ({ page }) => {
   let requested = false;
-  await page.route('**/api/notifications/count', route => {
+  await page.route('**/v2/users/notification_counts', route => {
     requested = true;
     return route.fulfill({ status: 401 });
   });
@@ -102,17 +100,14 @@ test('updates the count when coming back to the tab', async ({ page }) => {
 test('updates the count after marking something as read', async ({ page }) => {
   let marked = false;
   await signIn(page, [0]);
-  await page.route('**/api/notifications/count', route => (
-    route.fulfill({ json: { count: marked ? 2 : 3 } })
+  await page.route('**/v2/users/notification_counts', route => (
+    route.fulfill({ json: { updates_count: marked ? 2 : 3 } })
   ));
-  await page.route('**/api/notifications', route => route.fulfill({
-    json: {
-      updates: [{
-        id: 1, resource_id: 1, notifier_type: 'ActsAsVotable::Vote', notifier_id: 1,
-        notification: 'activity', created_at: '2025-10-01T12:00:00Z'
-      }],
-      atLimit: false
-    }
+  await page.route('**/users/new_updates.json?**', route => route.fulfill({
+    json: [{
+      id: 1, resource_id: 1, notifier_type: 'ActsAsVotable::Vote', notifier_id: 1,
+      notification: 'activity', created_at: '2025-10-01T12:00:00Z'
+    }]
   }));
   await page.route('**/viewed_updates', route => {
     marked = true;
@@ -137,9 +132,8 @@ test('signs out from the header', async ({ page }) => {
 
 test('offers to sign in again when the sign-in has expired', async ({ page }) => {
   await signIn(page, [3]);
-  await page.route('**/api/notifications/count', async route => {
-    // The cookie and the token in it expire together
-    await page.context().clearCookies();
+  await page.route('**/v2/users/notification_counts', async route => {
+    await page.evaluate(() => localStorage.removeItem('ixodes.jwt'));
     await route.fulfill({ status: 401 });
   });
   await page.goto('/observations');

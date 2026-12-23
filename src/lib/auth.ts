@@ -7,10 +7,7 @@ const SITE_URL = 'https://www.inaturalist.org';
 const STATE_KEY = 'ixodes.oauthState';
 const VERIFIER_KEY = 'ixodes.oauthVerifier';
 
-// The server reads this too
-const JWT_COOKIE = 'inat_jwt';
-// iNat's JWTs expire after 24 hours
-const JWT_MAX_AGE = 60 * 60 * 24;
+const JWT_KEY = 'ixodes.jwt';
 
 function base64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
@@ -103,7 +100,33 @@ export async function finishLogin(params: URLSearchParams): Promise<void> {
     throw new Error('This sign-in was not started here');
   }
 
-  const jwt = await getJwt({ code, verifier, redirectUrl: callbackUrl() }, fetch);
-  const secure = location.protocol === 'https:' ? '; secure' : '';
-  document.cookie = `${JWT_COOKIE}=${jwt}; path=/; max-age=${JWT_MAX_AGE}; samesite=lax${secure}`;
+  localStorage.setItem(
+    JWT_KEY, await getJwt({ code, verifier, redirectUrl: callbackUrl() }, fetch)
+  );
+}
+
+export function signOut(): void {
+  localStorage.removeItem(JWT_KEY);
+}
+
+/** The user a JWT belongs to. This doesn't verify the token; iNat does that when we use it. */
+function jwtUserId(jwt: string): number | undefined {
+  try {
+    const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    // Browsers can't always tell when iNat rejects a token, so check whether it expired here
+    if (payload.exp * 1000 <= Date.now()) return undefined;
+    return Number(payload.user_id) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The signed in user's JWT, unless it has expired */
+export function storedJwt(): string | undefined {
+  const jwt = localStorage.getItem(JWT_KEY);
+  return jwt && jwtUserId(jwt) ? jwt : undefined;
+}
+
+export function currentUserId(): number | undefined {
+  return jwtUserId(localStorage.getItem(JWT_KEY) ?? '');
 }
