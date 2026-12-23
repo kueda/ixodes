@@ -388,3 +388,17 @@ test('the count and view switcher are equally far from the sides of the map', as
   expect(start).toBeGreaterThan(0);
   expect(start).toBeCloseTo(map.x + map.width - (switcher.x + switcher.width), 0);
 });
+
+test('chooser icons are as tall as their inputs', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toHaveCount(1);
+  for (const name of ['Taxon', 'Place', 'Observer', 'Project']) {
+    const input = page.getByPlaceholder(name, { exact: true });
+    const icon = page.locator('.label > div', { has: input }).locator('> :first-child');
+    const inputBox = (await input.boundingBox())!;
+    const iconBox = (await icon.boundingBox())!;
+    expect(iconBox.height, name).toBeCloseTo(inputBox.height, 1);
+    expect(iconBox.y, name).toBeCloseTo(inputBox.y, 1);
+  }
+});

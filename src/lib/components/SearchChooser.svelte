@@ -68,7 +68,7 @@
       {placeholder}
     >
       <Combobox.Control>
-        <Combobox.Input class="pe-9" />
+        <Combobox.Input class="h-9 pe-9" />
         {#if search.selectedItem}
           <Combobox.ClearTrigger
             class="btn-icon btn-icon-xs absolute end-1.5 top-1/2 -translate-y-1/2"
