@@ -11,11 +11,10 @@
     STORAGE_KEY
   } from '$lib/savedSearches.svelte.js';
 
-  let { query, onSelect, onClear }: {
+  let { query, onSelect }: {
     /** The current filters. Empty when there aren't any. */
     query: string;
     onSelect: (query: string) => void;
-    onClear: () => void;
   } = $props();
 
   let naming = $state(false);
@@ -65,7 +64,9 @@
 
 <svelte:window onstorage={handleStorage} />
 
-<section class="grid grid-cols-1 gap-2" aria-label="Saved searches">
+<!-- Without min-w-0, long names make a fieldset wider -->
+<fieldset class="fieldset grid min-w-0 grid-cols-1 gap-2 p-2">
+  <legend class="legend">Saved searches</legend>
   {#if savedSearches.list.length > 0}
     <ul>
       {#each savedSearches.list as search (search.name)}
@@ -129,19 +130,14 @@
       </div>
     </form>
   {:else}
-    <div class="flex gap-2">
-      <button
-        type="button"
-        class="btn btn-sm grow preset-tonal"
-        disabled={!query || alreadySaved}
-        onclick={() => (naming = true)}
-      >
-        <BookmarkPlus />
-        Save this search
-      </button>
-      <button type="button" class="btn btn-sm" disabled={!query} onclick={onClear}>
-        Clear all
-      </button>
-    </div>
+    <button
+      type="button"
+      class="btn btn-sm preset-tonal"
+      disabled={!query || alreadySaved}
+      onclick={() => (naming = true)}
+    >
+      <BookmarkPlus />
+      Save this search
+    </button>
   {/if}
-</section>
+</fieldset>

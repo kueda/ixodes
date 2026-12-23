@@ -194,9 +194,12 @@ test('menus can be set and put back to their default', async ({ page }) => {
   await expect(orderBy.locator('option:checked')).toHaveText('Votes');
 });
 
+/** The part of the filters that scrolls */
+const filterFields = (page: Page) => page.locator('aside > div').first();
+
 /** How far past its right edge the filters go */
-const filterOverflow = (page: Page) => page.locator('aside').evaluate(aside => (
-  aside.scrollWidth - aside.clientWidth
+const filterOverflow = (page: Page) => filterFields(page).evaluate(fields => (
+  fields.scrollWidth - fields.clientWidth
 ));
 
 for (const width of [768, 1000, 1280]) {
@@ -205,9 +208,14 @@ for (const width of [768, 1000, 1280]) {
     await mockApi(page, 406392457);
     await page.goto('/observations');
     await expect(page.locator('.observation')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Filters' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeHidden();
     await expect(taxonInput(page)).toBeVisible();
     expect(await filterOverflow(page)).toBe(0);
+
+    // The line above the button to clear filters goes all the way to the observations
+    const footer = (await page.locator('aside > div').last().boundingBox())!;
+    const card = (await page.locator('.observation').boundingBox())!;
+    expect(footer.x + footer.width).toBeCloseTo(card.x, 0);
 
     // The count and the view switcher both float at the bottom
     await expect(page.locator('#status')).toContainText('406,392,457');
@@ -231,7 +239,7 @@ test('filters are behind a button on a phone', async ({ page }) => {
   await expect(taxonInput(page)).toBeHidden();
   await expect(page.getByText('1 observations').locator('visible=true')).toHaveCount(1);
 
-  const button = page.getByRole('button', { name: 'Filters' });
+  const button = page.getByRole('button', { name: 'Filters', exact: true });
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
@@ -400,5 +408,44 @@ test('chooser icons are as tall as their inputs', async ({ page }) => {
     const iconBox = (await icon.boundingBox())!;
     expect(iconBox.height, name).toBeCloseTo(inputBox.height, 1);
     expect(iconBox.y, name).toBeCloseTo(inputBox.y, 1);
+  }
+});
+
+for (const width of [360, 1280]) {
+  test(`the button to clear filters stays in view while they scroll at ${width}px`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 500 });
+    await mockApi(page);
+    await page.goto('/observations#taxon_id=6930');
+    await expect(page.locator('.observation')).toHaveCount(1);
+    if (width < 768) await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const clear = page.getByRole('button', { name: 'Clear filters' });
+    await expect(clear).toBeInViewport({ ratio: 1 });
+    const last = menu(page, 'Order');
+    await expect(last).not.toBeInViewport();
+    await filterFields(page).evaluate(fields => fields.scrollTo(0, fields.scrollHeight));
+    await expect(clear).toBeInViewport({ ratio: 1 });
+    // Below the fields, not on top of them
+    await expect(last).toBeInViewport({ ratio: 1 });
+    const lastBox = (await last.boundingBox())!;
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual((await clear.boundingBox())!.y);
+  });
+}
+
+test('every view starts where the filters end', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toHaveCount(1);
+  const filters = (await page.locator('aside').boundingBox())!;
+  const count = (await page.locator('#status').boundingBox())!;
+  expect(count.x - (filters.x + filters.width)).toBeCloseTo(8, 0);
+  for (const [name, selector] of [
+    ['Cards', '.observation'], ['Table', 'main table'], ['Map', '.maplibregl-map']
+  ]) {
+    await viewButton(page, name).click();
+    const content = page.locator(selector).first();
+    await expect(content).toBeVisible();
+    expect((await content.boundingBox())!.x, name).toBeCloseTo(filters.x + filters.width, 0);
   }
 });

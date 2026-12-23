@@ -245,20 +245,28 @@
     <!-- Any narrower than w-80 and the fields don't fit -->
     <aside
       id="observation-filters"
-      class="grid content-start gap-4 overflow-y-auto p-4 max-md:w-full md:w-80 md:shrink-0 md:pr-0
-        xl:w-1/4 {showFilters ? '' : 'max-md:hidden'}"
+      class="flex flex-col max-md:w-full md:w-80 md:shrink-0 xl:w-1/4
+        {showFilters ? '' : 'max-md:hidden'}"
     >
-      <SavedSearches
-        query={filterQuery(params)}
-        onSelect={runSavedSearch}
-        onClear={() => replaceFilters('')}
-      />
-      <ObservationFilters
-        bind:params
-        onSearch={search}
-        {initialExpanded}
-        onExpandedChange={handleExpandedChange}
-      />
+      <div class="grid grow content-start gap-4 overflow-y-auto p-4">
+        <SavedSearches query={filterQuery(params)} onSelect={runSavedSearch} />
+        <ObservationFilters
+          bind:params
+          onSearch={search}
+          {initialExpanded}
+          onExpandedChange={handleExpandedChange}
+        />
+      </div>
+      <div class="border-t border-surface-200-800 px-4 py-3">
+        <button
+          type="button"
+          class="btn btn-sm w-full preset-tonal"
+          disabled={!filterQuery(params)}
+          onclick={() => replaceFilters('')}
+        >
+          Clear filters
+        </button>
+      </div>
     </aside>
 
     <main
@@ -267,7 +275,7 @@
     >
       <!-- Cards view -->
       <div
-        class="absolute inset-0 p-4 overflow-y-auto"
+        class="absolute inset-0 p-4 md:pl-0 overflow-y-auto"
         class:hidden={currentView !== 'cards'}
         onscroll={handleScroll}
       >
@@ -286,7 +294,7 @@
 
       <!-- Table view -->
       <div
-        class="absolute inset-0 p-4 overflow-y-auto"
+        class="absolute inset-0 p-4 md:pl-0 overflow-y-auto"
         class:hidden={currentView !== 'table'}
         onscroll={handleScroll}
       >
@@ -297,11 +305,11 @@
       </div>
 
       <!-- Map view -->
-      <div class="absolute inset-0 p-4" class:hidden={currentView !== 'map'}>
+      <div class="absolute inset-0 p-4 md:pl-0" class:hidden={currentView !== 'map'}>
         <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
       </div>
 
-      <div class="fixed bottom-10 translate-x-6 translate-y-4 z-50 max-md:hidden max-lg:bottom-26">
+      <div class="fixed bottom-10 translate-x-2 translate-y-4 z-50 max-md:hidden max-lg:bottom-26">
         <div id="status" class="card preset-tonal-secondary p-3.5 shadow-lg">
           {@render status()}
         </div>

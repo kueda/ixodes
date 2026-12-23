@@ -34,7 +34,7 @@ async function mockApi(page: Page) {
   return searches;
 }
 
-const section = (page: Page) => page.getByRole('region', { name: 'Saved searches' });
+const section = (page: Page) => page.getByRole('group', { name: 'Saved searches' });
 const saveButton = (page: Page) => section(page).getByRole('button', { name: 'Save this search' });
 const saved = (page: Page, name: string) => (
   section(page).getByRole('button', { name, exact: true })
@@ -184,7 +184,7 @@ test('attribute choices survive a reload', async ({ page }) => {
 test('clears all the filters at once', async ({ page }) => {
   const searches = await mockApi(page);
   await open(page);
-  const clear = section(page).getByRole('button', { name: 'Clear all' });
+  const clear = page.getByRole('button', { name: 'Clear filters' });
   await expect(clear).toBeDisabled();
 
   await open(page, '#taxon_id=6930&observed_on=2025-10-01&quality_grade=needs_id&order_by=votes'
@@ -217,7 +217,7 @@ test('keeps the filters open after clearing them on a phone', async ({ page }) =
   await mockApi(page);
   await open(page, '#taxon_id=6930');
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
-  await section(page).getByRole('button', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(taxonInput(page)).toBeVisible();
   await expect(taxonInput(page)).toHaveValue('');
 });
@@ -257,4 +257,17 @@ test('updates a saved search with the current filters', async ({ page }) => {
   await saved(page, 'Gadwalls').click();
   await expect.poll(() => searches.at(-1)!.get('taxon_id')).toBe('6933');
   expect(searches.at(-1)!.get('quality_grade') || null).toBeNull();
+});
+
+test('long names do not widen the filters', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ixodes.savedSearches', JSON.stringify([
+    { name: 'a very long name '.repeat(10), query: 'taxon_id=3' }
+  ])));
+  await page.goto('/observations');
+  await expect(section(page).getByRole('listitem')).toHaveCount(1);
+  const box = (await section(page).boundingBox())!;
+  const deleteBox = (await section(page).getByRole('button', { name: /^Delete/ }).boundingBox())!;
+  expect(deleteBox.x + deleteBox.width).toBeLessThan(box.x + box.width);
+  const filters = page.locator('#observation-filters > div').first();
+  expect(await filters.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 });
