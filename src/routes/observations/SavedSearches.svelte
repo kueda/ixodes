@@ -2,6 +2,7 @@
   import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
   import Save from '@lucide/svelte/icons/save';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import X from '@lucide/svelte/icons/x';
   import { onMount } from 'svelte';
   import {
     savedSearches,
@@ -11,10 +12,11 @@
     STORAGE_KEY
   } from '$lib/savedSearches.svelte.js';
 
-  let { query, onSelect }: {
+  let { query, onSelect, onClear }: {
     /** The current filters. Empty when there aren't any. */
     query: string;
     onSelect: (query: string) => void;
+    onClear: () => void;
   } = $props();
 
   let naming = $state(false);
@@ -68,19 +70,29 @@
 <fieldset class="fieldset grid min-w-0 grid-cols-1 gap-2 p-2">
   <legend class="legend">Saved searches</legend>
   {#if savedSearches.list.length > 0}
-    <ul>
+    <ul class="grid grid-cols-1 gap-2">
       {#each savedSearches.list as search (search.name)}
         <li class="flex items-center gap-1">
           <button
             type="button"
             class="btn btn-sm min-w-0 grow justify-start {search.query === query
-              ? 'preset-tonal'
-              : ''}"
+              ? 'preset-filled'
+              : 'preset-tonal'}"
             aria-current={search.query === query ? 'true' : undefined}
             title={search.name}
             onclick={() => onSelect(search.query)}
           >
             <span class="truncate">{search.name}</span>
+          </button>
+          <button
+            type="button"
+            class="btn-icon btn-icon-sm shrink-0"
+            aria-label="Stop using {search.name}"
+            title="Clear filters"
+            disabled={search.query !== query}
+            onclick={onClear}
+          >
+            <X />
           </button>
           <button
             type="button"

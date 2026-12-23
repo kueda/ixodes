@@ -249,7 +249,11 @@
         {showFilters ? '' : 'max-md:hidden'}"
     >
       <div class="grid grow content-start gap-4 overflow-y-auto p-4">
-        <SavedSearches query={filterQuery(params)} onSelect={runSavedSearch} />
+        <SavedSearches
+          query={filterQuery(params)}
+          onSelect={runSavedSearch}
+          onClear={() => replaceFilters('')}
+        />
         <ObservationFilters
           bind:params
           onSearch={search}

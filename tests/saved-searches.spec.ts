@@ -271,3 +271,23 @@ test('long names do not widen the filters', async ({ page }) => {
   const filters = page.locator('#observation-filters > div').first();
   expect(await filters.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 });
+
+test('stops using a saved search', async ({ page }) => {
+  await mockApi(page);
+  await open(page, '#taxon_id=6933');
+  await save(page, 'Gadwalls');
+  await open(page, '#taxon_id=6930');
+  await save(page, 'Ducks');
+  const stop = (name: string) => (
+    section(page).getByRole('button', { name: `Stop using ${name}` })
+  );
+  // Only the one in use
+  await expect(stop('Gadwalls')).toBeDisabled();
+  await stop('Ducks').click();
+  await expect(taxonInput(page)).toHaveValue('');
+  await expect(page).not.toHaveURL(/taxon_id/);
+  await expect(stop('Ducks')).toBeDisabled();
+  // It's still saved
+  await expect(saved(page, 'Ducks')).toBeVisible();
+  await expect(saved(page, 'Ducks')).not.toHaveAttribute('aria-current');
+});
