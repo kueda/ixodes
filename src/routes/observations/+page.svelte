@@ -301,7 +301,7 @@
         <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
       </div>
 
-      <div class="fixed bottom-10 translate-4 z-50 max-md:hidden max-lg:bottom-26">
+      <div class="fixed bottom-10 translate-x-6 translate-y-4 z-50 max-md:hidden max-lg:bottom-26">
         <div id="status" class="card preset-tonal-secondary p-3.5 shadow-lg">
           {@render status()}
         </div>

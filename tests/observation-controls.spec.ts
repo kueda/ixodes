@@ -374,3 +374,17 @@ test('quality grades can be combined', async ({ page }) => {
   await expect.poll(() => grades.at(-1)).toBe(null);
   await expect(page).not.toHaveURL(/quality_grade/);
 });
+
+test('the count and view switcher are equally far from the sides of the map', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toHaveCount(1);
+  await viewButton(page, 'Map').click();
+  await expect(page.locator('.maplibregl-map')).toBeVisible();
+  const map = (await page.locator('.maplibregl-map').boundingBox())!;
+  const count = (await page.locator('#status').boundingBox())!;
+  const switcher = (await page.locator('main [data-part="control"]').last().boundingBox())!;
+  const start = count.x - map.x;
+  expect(start).toBeGreaterThan(0);
+  expect(start).toBeCloseTo(map.x + map.width - (switcher.x + switcher.width), 0);
+});
