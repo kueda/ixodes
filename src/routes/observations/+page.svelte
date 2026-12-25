@@ -1,7 +1,7 @@
 <script lang="ts">
   import inatjs from "inaturalistjs";
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import ObservationFilters from './ObservationFilters.svelte';
   import ObservationCard from '$lib/components/ObservationCard.svelte';
   import ObservationTable from './ObservationTable.svelte';
@@ -10,6 +10,7 @@
   import SavedSearches from './SavedSearches.svelte';
   import {
     updateHash,
+    updateMapPosition,
     initializeFromHash,
     restoreHash,
     filterQuery,
@@ -38,6 +39,12 @@
   let loadingMore = $state(false);
   let hasMore = $state(true);
   let currentView = $state('cards');
+  // Where the user left the map, and the filters it was showing at the time
+  let movedMap = $state.raw<{ position: string; query: string }>();
+  // With other filters, the map should move to show the new results
+  let mapPosition = $derived(
+    movedMap?.query === filterQuery(params) ? movedMap?.position : undefined
+  );
   let fieldGroupsExpanded: Record<string, boolean> = {};
   let initialExpanded = $state<Record<string, boolean>>({});
   let mainElement: HTMLElement;
@@ -53,13 +60,23 @@
   $effect(() => {
     if (isInitialized) {
       isUpdatingHash = true;
-      updateHash(params, currentView, fieldGroupsExpanded);
+      // Moving the map updates the hash on its own
+      updateHash(params, currentView, fieldGroupsExpanded, untrack(() => mapPosition));
       // Reset flag in next tick to allow hashchange event to be ignored
       queueMicrotask(() => {
         isUpdatingHash = false;
       });
     }
   });
+
+  function restoreMap({ params, mapPosition }: ReturnType<typeof initializeFromHash>) {
+    movedMap = mapPosition ? { position: mapPosition, query: filterQuery(params) } : undefined;
+  }
+
+  function handleMapMove(position: string) {
+    movedMap = { position, query: filterQuery(params) };
+    updateMapPosition(position);
+  }
 
   function handleHashChange() {
     // Ignore hash changes that we just made ourselves
@@ -75,6 +92,7 @@
 
     // Replace params entirely with hash state, keeping only per_page
     params = newParams;
+    restoreMap(hashState);
     currentView = hashState.view;
     fieldGroupsExpanded = { ...fieldGroupsExpanded, ...hashState.expanded };
 
@@ -98,6 +116,7 @@
     restoreHash();
     const hashState = initializeFromHash();
     params = { ...params, ...hashState.params };
+    restoreMap(hashState);
     currentView = hashState.view;
     initialExpanded = hashState.expanded;
     isInitialized = true;
@@ -312,7 +331,12 @@
 
       <!-- Map view -->
       <div class="absolute inset-0 p-4 md:pl-0" class:hidden={currentView !== 'map'}>
-        <ObservationMap {params} onBoundingBoxChange={handleBoundingBoxChange} />
+        <ObservationMap
+          {params}
+          position={mapPosition}
+          onMove={handleMapMove}
+          onBoundingBoxChange={handleBoundingBoxChange}
+        />
       </div>
 
       <div class="fixed bottom-10 translate-x-2 translate-y-4 z-50 max-md:hidden max-lg:bottom-26">

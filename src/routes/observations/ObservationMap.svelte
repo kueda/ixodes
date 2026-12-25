@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, mount } from 'svelte';
+  import { onMount, mount, untrack } from 'svelte';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import inatjs from 'inaturalistjs';
@@ -13,12 +13,19 @@
     getUtfGridCellCenter
   } from '$lib/utils/mapHelper';
   import type { Observation } from '$lib/types/inaturalist';
+  import { formatMapPosition, parseMapPosition } from './mapPosition';
 
   let {
     params = {},
+    position,
+    onMove,
     onBoundingBoxChange
   }: {
     params: Record<string, unknown>;
+    /** Where the user wants the map, if they've moved it since the filters changed */
+    position?: string;
+    /** Only called when the user moves the map */
+    onMove?: (position: string) => void;
     onBoundingBoxChange?: (bounds: {
       nelat: number;
       nelng: number;
@@ -49,6 +56,8 @@
     nelng: number;
   } | null>(null);
   let userHasInteracted = $state(false);
+  // Where the map already is, if the user has moved it
+  let lastPosition: string | undefined;
   let previousParamsStr = $state<string>('');
   let previousTotalBoundsStr = $state<string>('');
 
@@ -101,6 +110,19 @@
       if (e.originalEvent) {
         userHasInteracted = true;
       }
+    });
+
+    // Movements from a single notch of a mouse wheel have no originalEvent
+    map.on('wheel', () => { userHasInteracted = true; });
+
+    map.on('moveend', (e: maplibregl.MapMouseEvent & { restoring?: boolean }) => {
+      // There's no movestart if this interrupted the map while it was fitting the results
+      if (e.originalEvent) userHasInteracted = true;
+      if (!map || !userHasInteracted || e.restoring) return;
+      const moved = formatMapPosition({ center: map.getCenter().wrap(), zoom: map.getZoom() });
+      if (moved === lastPosition) return;
+      lastPosition = moved;
+      onMove?.(moved);
     });
 
     return () => {
@@ -251,8 +273,11 @@
     if (currentParamsStr !== previousParamsStr) {
       previousParamsStr = currentParamsStr;
 
-      // Reset user interaction flag when params change
-      userHasInteracted = false;
+      // Reset user interaction flag when params change, unless we know where the user wants the map
+      userHasInteracted = untrack(() => position) !== undefined;
+      if (!userHasInteracted) lastPosition = undefined;
+      // These belong to the old params
+      totalBounds = null;
 
       // Fetch total bounds for auto-zoom
       async function fetchTotalBounds() {
@@ -276,6 +301,13 @@
         updateTileLayer();
       }, 100)
     }
+  });
+
+  $effect(() => {
+    if (!map || !position || position === lastPosition) return;
+    lastPosition = position;
+    userHasInteracted = true;
+    map.jumpTo(parseMapPosition(position)!, { restoring: true });
   });
 
   $effect(() => {

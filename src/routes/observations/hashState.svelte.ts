@@ -1,3 +1,6 @@
+import { replaceState } from '$app/navigation';
+import { parseMapPosition } from './mapPosition';
+
 type HashParams = Record<string, string | boolean>;
 type FieldGroupsExpanded = Record<string, boolean>;
 
@@ -43,7 +46,8 @@ export function parseHashParams(hash: string): HashParams {
 export function updateHash(
   params: Record<string, unknown>,
   currentView: string,
-  fieldGroupsExpanded: FieldGroupsExpanded
+  fieldGroupsExpanded: FieldGroupsExpanded,
+  mapPosition?: string
 ): void {
   const hashParams = withoutPaging(params);
 
@@ -57,8 +61,21 @@ export function updateHash(
     hashParams._expanded = expandedGroups.join(',');
   }
 
-  const hash = serialize(hashParams);
+  const hash = withMapPosition(serialize(hashParams), mapPosition);
   window.location.hash = hash;
+  localStorage.setItem(STORAGE_KEY, hash);
+}
+
+/** Add the map position to a hash, or replace the one it has. This keeps the commas readable. */
+function withMapPosition(hash: string, mapPosition?: string): string {
+  const others = hash.split('&').filter(part => part && !part.startsWith('_map='));
+  return [...others, ...(mapPosition ? [`_map=${mapPosition}`] : [])].join('&');
+}
+
+/** Unlike updateHash, this doesn't add to the history, since people move maps a lot */
+export function updateMapPosition(mapPosition: string): void {
+  const hash = withMapPosition(window.location.hash.slice(1), mapPosition);
+  replaceState(`#${hash}`, {});
   localStorage.setItem(STORAGE_KEY, hash);
 }
 
@@ -73,12 +90,14 @@ export function initializeFromHash(): {
   params: HashParams;
   view: string;
   expanded: FieldGroupsExpanded;
+  mapPosition?: string;
 } {
   const hashParams = parseHashParams(window.location.hash.slice(1));
   const result = {
     params: {} as HashParams,
     view: 'cards',
-    expanded: {} as FieldGroupsExpanded
+    expanded: {} as FieldGroupsExpanded,
+    mapPosition: undefined as string | undefined
   };
 
   if (hashParams._view) {
@@ -92,6 +111,12 @@ export function initializeFromHash(): {
       result.expanded[group] = true;
     });
     delete hashParams._expanded;
+  }
+
+  if (hashParams._map) {
+    const mapPosition = String(hashParams._map);
+    if (parseMapPosition(mapPosition)) result.mapPosition = mapPosition;
+    delete hashParams._map;
   }
 
   result.params = hashParams;
