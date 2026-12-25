@@ -151,3 +151,32 @@ test('fits on a phone and leaves observations the rest of the screen', async ({ 
   });
   expect(overflow).toEqual([0, 0]);
 });
+
+for (const signedIn of [false, true]) {
+  test(`says what this is when signed ${signedIn ? 'in' : 'out'}`, async ({ page }) => {
+    if (signedIn) await signIn(page, [1234]);
+    // The narrowest it needs to fit
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto('/observations');
+    const about = header(page).getByRole('button', { name: 'About' });
+    const auth = signedIn
+      ? header(page).getByRole('button', { name: 'Sign out' })
+      : header(page).getByRole('link', { name: 'Sign in' });
+    const [aboutBox, authBox] = [await about.boundingBox(), await auth.boundingBox()];
+    expect(aboutBox!.x + aboutBox!.width).toBeLessThanOrEqual(authBox!.x);
+    expect(authBox!.x + authBox!.width).toBeLessThanOrEqual(360);
+
+    await about.click();
+    const dialog = page.getByRole('dialog', { name: 'About Ixodes' });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('link', { name: 'Source code' }))
+      .toHaveAttribute('href', 'https://github.com/kueda/ixodes');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+
+    await about.click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(about).toBeFocused();
+  });
+}

@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { signOut } from '$lib/auth';
+  import AboutDialog from '$lib/components/AboutDialog.svelte';
   import Tick from '$lib/components/Tick.svelte';
   import { notificationCount, refreshNotificationCount } from '$lib/notificationCount.svelte';
 
@@ -63,7 +64,8 @@
     {@render navLink('/observations', 'Observations')}
     {@render navLink('/notifications', 'Notifications', count)}
   </nav>
-  <div class="ml-auto shrink-0">
+  <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+    <AboutDialog />
     {#if signedIn}
       <button
         class="btn btn-sm px-1 hover:preset-tonal sm:px-2"
