@@ -11,6 +11,7 @@
   import {
     updateHash,
     initializeFromHash,
+    restoreHash,
     filterQuery,
     parseHashParams
   } from './hashState.svelte.js';
@@ -94,6 +95,7 @@
   }
 
   onMount(() => {
+    restoreHash();
     const hashState = initializeFromHash();
     params = { ...params, ...hashState.params };
     currentView = hashState.view;

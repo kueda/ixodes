@@ -1,6 +1,7 @@
 type HashParams = Record<string, string | boolean>;
 type FieldGroupsExpanded = Record<string, boolean>;
 
+const STORAGE_KEY = 'ixodes.lastHash';
 const PAGING_PARAMS = ['per_page', 'page', 'id_below', 'id_above'];
 
 function serialize(params: Record<string, unknown>): string {
@@ -56,7 +57,16 @@ export function updateHash(
     hashParams._expanded = expandedGroups.join(',');
   }
 
-  window.location.hash = serialize(hashParams);
+  const hash = serialize(hashParams);
+  window.location.hash = hash;
+  localStorage.setItem(STORAGE_KEY, hash);
+}
+
+/** Go back to the last filters and view, unless the URL already has some */
+export function restoreHash(): void {
+  const hash = localStorage.getItem(STORAGE_KEY);
+  // Without replacing, going back would clear the filters instead of leaving the page
+  if (hash && !window.location.hash) window.location.replace(`#${hash}`);
 }
 
 export function initializeFromHash(): {

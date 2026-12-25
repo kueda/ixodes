@@ -169,7 +169,7 @@ for (const signedIn of [false, true]) {
     await about.click();
     const dialog = page.getByRole('dialog', { name: 'About Ixodes' });
     await expect(dialog).toBeInViewport({ ratio: 1 });
-    await expect(dialog.getByRole('link', { name: 'Source code' }))
+    await expect(dialog.getByRole('link', { name: 'https://github.com/kueda/ixodes', exact: true }))
       .toHaveAttribute('href', 'https://github.com/kueda/ixodes');
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
