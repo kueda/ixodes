@@ -36,4 +36,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # The runner's default font is much wider than any phone's, which breaks layout tests
+      - name: Use Android's font as the system font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-roboto
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <alias binding="same">
+              <family>system-ui</family>
+              <prefer><family>Roboto</family></prefer>
+            </alias>
+            <alias binding="same">
+              <family>sans-serif</family>
+              <prefer><family>Roboto</family></prefer>
+            </alias>
+          </fontconfig>
+          XML
+          fc-match system-ui | grep Roboto
       - run: npm run test:e2e
