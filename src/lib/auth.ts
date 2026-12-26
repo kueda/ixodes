@@ -80,8 +80,9 @@ export async function startLogin(): Promise<void> {
   if (!env.PUBLIC_INAT_CLIENT_ID) throw new Error('PUBLIC_INAT_CLIENT_ID is not set');
   const state = randomToken();
   const verifier = randomToken();
-  sessionStorage.setItem(STATE_KEY, state);
-  sessionStorage.setItem(VERIFIER_KEY, verifier);
+  // Not sessionStorage, because Firefox for Android can lose that on the way to iNat and back
+  localStorage.setItem(STATE_KEY, state);
+  localStorage.setItem(VERIFIER_KEY, verifier);
   const challenge = await codeChallenge(verifier);
   // Replace this page so that going back from iNat doesn't immediately return to iNat
   location.replace(authorizeUrl({ state, challenge, redirectUrl: callbackUrl() }));
@@ -89,16 +90,16 @@ export async function startLogin(): Promise<void> {
 
 /** Finish signing in with what iNat sent back. Only call this in the browser. */
 export async function finishLogin(params: URLSearchParams): Promise<void> {
-  const expectedState = sessionStorage.getItem(STATE_KEY);
-  const verifier = sessionStorage.getItem(VERIFIER_KEY);
-  sessionStorage.removeItem(STATE_KEY);
-  sessionStorage.removeItem(VERIFIER_KEY);
+  const expectedState = localStorage.getItem(STATE_KEY);
+  const verifier = localStorage.getItem(VERIFIER_KEY);
+  localStorage.removeItem(STATE_KEY);
+  localStorage.removeItem(VERIFIER_KEY);
 
   const code = params.get('code');
-  if (!code) throw new Error(params.get('error') ?? 'iNaturalist did not return a code');
-  if (!verifier || !expectedState || params.get('state') !== expectedState) {
-    throw new Error('This sign-in was not started here');
-  }
+  if (params.get('error') === 'access_denied') throw new Error('Ixodes was not authorized');
+  if (!code) throw new Error('iNaturalist did not return a code');
+  if (!verifier || !expectedState) throw new Error('Ixodes lost track of this sign-in');
+  if (params.get('state') !== expectedState) throw new Error('This sign-in was not started here');
 
   localStorage.setItem(
     JWT_KEY, await getJwt({ code, verifier, redirectUrl: callbackUrl() }, fetch)

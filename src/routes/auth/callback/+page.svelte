@@ -4,16 +4,18 @@
   import { page } from '$app/state';
   import { finishLogin } from '$lib/auth';
 
+  let error = $state('');
+
   onMount(async () => {
-    let destination = '/notifications';
     try {
       await finishLogin(page.url.searchParams);
     } catch (e) {
       console.error('iNaturalist login failed:', e);
-      destination = '/notifications?login=failed';
+      error = (e as Error).message;
+      return;
     }
     // The layout needs to find out who just signed in
-    await goto(destination, { replaceState: true, invalidateAll: true });
+    await goto('/notifications', { replaceState: true, invalidateAll: true });
   });
 </script>
 
@@ -21,4 +23,13 @@
   <title>Signing in | Ixodes</title>
 </svelte:head>
 
-<p class="p-4" role="status">Signing in...</p>
+<main class="p-4">
+  {#if error}
+    <div class="space-y-4">
+      <p class="card preset-tonal-error p-3" role="alert">Couldn't sign in: {error}</p>
+      <a class="btn preset-filled" href="/auth/login">Try again</a>
+    </div>
+  {:else}
+    <p role="status">Signing in...</p>
+  {/if}
+</main>

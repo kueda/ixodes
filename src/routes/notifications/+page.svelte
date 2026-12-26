@@ -274,9 +274,7 @@
   <h1 class="sr-only">Notifications</h1>
 
   {#if !loggedIn}
-    {#if page.url.searchParams.get('login') === 'failed'}
-      <p class="card preset-tonal-error p-3" role="alert">Sign-in failed. Please try again.</p>
-    {:else if loginExpired}
+    {#if loginExpired}
       <p class="card preset-tonal-warning p-3" role="alert">Your sign-in has expired.</p>
     {/if}
     <p>Sign in with iNaturalist to see unread activity on observations you follow.</p>

@@ -64,14 +64,29 @@ test('signs in with PKCE and without a client secret', async ({ page }) => {
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 
-for (const [name, params] of [
-  ['the state does not match', () => ({ code: 'the-code', state: 'wrong' })],
-  ['access is denied', (state: string) => ({ error: 'access_denied', state })]
+test('signs in when the browser loses sessionStorage on the way', async ({ page }) => {
+  // Firefox does this on Android
+  await mockInat(page, state => ({ code: 'the-code', state }));
+  await page.goto('/notifications');
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+  const callback = await page.getByRole('link', { name: 'Back to Ixodes' }).getAttribute('href');
+  await page.goto('/observations');
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(callback!);
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page).toHaveURL('/notifications');
+});
+
+for (const [name, params, message] of [
+  ['the state does not match', () => ({ code: 'the-code', state: 'wrong' }), 'not started here'],
+  ['access is denied', (state: string) => ({ error: 'access_denied', state }), 'not authorized']
 ] as const) {
-  test(`does not sign in when ${name}`, async ({ page }) => {
+  test(`says why it could not sign in when ${name}`, async ({ page }) => {
     const seen = await mockInat(page, params as (state: string) => Record<string, string>);
     await signIn(page);
-    await expect(page).toHaveURL('/notifications?login=failed');
+    await expect(page.getByRole('alert')).toContainText(message);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Try again' }))
+      .toHaveAttribute('href', '/auth/login');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
     expect(seen.token).toBeUndefined();
   });

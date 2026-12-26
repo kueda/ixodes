@@ -88,7 +88,7 @@ describe('startLogin', () => {
   it('fails without going to iNat when there is no client ID', async () => {
     const replace = vi.fn();
     vi.stubGlobal('location', { origin: 'http://localhost:5173', replace });
-    vi.stubGlobal('sessionStorage', { setItem: vi.fn() });
+    vi.stubGlobal('localStorage', { setItem: vi.fn() });
     env.PUBLIC_INAT_CLIENT_ID = '';
     try {
       await expect(startLogin()).rejects.toThrow('PUBLIC_INAT_CLIENT_ID');
