@@ -15,4 +15,4 @@ The notifications page needs you to log in with iNat. For that, [create an iNat 
 
 ## Deploy it
 
-Pushing to `main` builds a static site and deploys it to GitHub Pages. In the repository's settings, set the Pages source to "GitHub Actions" and add a `PUBLIC_INAT_CLIENT_ID` Actions variable with the ID of an iNat application that uses the deployed site's `/auth/callback` as its redirect URI. The site has to be at the root of its domain.
+Pushing to `main` builds a static site and deploys it to GitHub Pages if the tests pass. In the repository's settings, set the Pages source to "GitHub Actions" and add a `PUBLIC_INAT_CLIENT_ID` Actions variable with the ID of an iNat application that uses the deployed site's `/auth/callback` as its redirect URI. The site has to be at the root of its domain.
