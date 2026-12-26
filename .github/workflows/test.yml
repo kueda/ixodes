@@ -25,7 +25,8 @@ jobs:
 
   e2e:
     name: End-to-end tests
-    runs-on: ubuntu-latest
+    # Playwright only supports specific Ubuntu versions, and ubuntu-latest can get ahead of it
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
