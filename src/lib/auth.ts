@@ -1,4 +1,5 @@
 import { env } from '$env/dynamic/public';
+import { base64Url, sha256 } from './utils/sha256';
 
 // Signing in happens entirely in the browser, using OAuth with PKCE instead of a client secret.
 // The iNat application must not be confidential, or iNat will insist on the secret.
@@ -9,18 +10,12 @@ const VERIFIER_KEY = 'ixodes.oauthVerifier';
 
 const JWT_KEY = 'ixodes.jwt';
 
-function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export function randomToken(): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-export async function codeChallenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-  return base64Url(new Uint8Array(digest));
+export function codeChallenge(verifier: string): Promise<string> {
+  return sha256(verifier);
 }
 
 export function authorizeUrl({ state, challenge, redirectUrl }: {

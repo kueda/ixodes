@@ -37,7 +37,8 @@
         </Dialog.Description>
         <p>
           There's no server behind it, so your browser talks directly to iNaturalist. Stuff like your sign in state
-          and saved searches are stored in this browser and aren't available elsewhere.
+          and saved searches are stored in this browser and aren't available elsewhere, unless you sync your saved
+          searches with an <a class="anchor" href="https://atmosphereaccount.com">Atmosphere</a> account, like the one you use for Bluesky.
         </p>
         <ul class="list-disc list-inside">
           <li>

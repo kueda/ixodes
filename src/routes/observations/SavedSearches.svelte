@@ -5,12 +5,15 @@
   import X from '@lucide/svelte/icons/x';
   import { onMount } from 'svelte';
   import {
+    SearchChangedError,
     savedSearches,
     loadSavedSearches,
     saveSearch,
     deleteSearch,
+    LINK_KEY,
     STORAGE_KEY
   } from '$lib/savedSearches.svelte.js';
+  import SavedSearchSync from './SavedSearchSync.svelte';
 
   let { query, onSelect, onClear }: {
     /** The current filters. Empty when there aren't any. */
@@ -21,6 +24,7 @@
 
   let naming = $state(false);
   let name = $state('');
+  let saving = $state(false);
   let trimmedName = $derived(name.trim());
   let replacing = $derived(savedSearches.list.some(search => search.name === trimmedName));
   let alreadySaved = $derived(savedSearches.list.some(search => search.query === query));
@@ -29,7 +33,7 @@
 
   function handleStorage(e: StorageEvent) {
     // The key is null when everything was cleared
-    if (e.key === STORAGE_KEY || e.key === null) loadSavedSearches();
+    if (e.key === null || [STORAGE_KEY, LINK_KEY].includes(e.key)) loadSavedSearches();
   }
 
   function close() {
@@ -37,20 +41,28 @@
     name = '';
   }
 
-  function handleSubmit(e: SubmitEvent) {
+  async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
-    if (!trimmedName || !query) return;
-    if (save(trimmedName)) close();
+    if (!trimmedName || !query || saving) return;
+    if (await save(trimmedName)) close();
   }
 
-  function save(searchName: string): boolean {
+  async function save(searchName: string): Promise<boolean> {
+    saving = true;
     try {
-      saveSearch({ name: searchName, query });
+      await saveSearch({ name: searchName, query });
       return true;
     } catch (error) {
-      alert(`Couldn't save this search: ${(error as Error).message}`);
-      return false;
+      if (!(error instanceof SearchChangedError)) {
+        alert(`Couldn't save this search: ${(error as Error).message}`);
+        return false;
+      }
+    } finally {
+      saving = false;
     }
+    return confirm(
+      `"${searchName}" has different filters on another device. Replace them with the current ones?`
+    ) && save(searchName);
   }
 
   function handleUpdate(searchName: string) {
@@ -59,8 +71,13 @@
     }
   }
 
-  function handleDelete(searchName: string) {
-    if (confirm(`Delete the saved search "${searchName}"?`)) deleteSearch(searchName);
+  async function handleDelete(searchName: string) {
+    if (!confirm(`Delete the saved search "${searchName}"?`)) return;
+    try {
+      await deleteSearch(searchName);
+    } catch (error) {
+      alert(`Couldn't delete this search: ${(error as Error).message}`);
+    }
   }
 </script>
 
@@ -134,7 +151,7 @@
         <button
           type="submit"
           class="btn btn-sm preset-filled"
-          disabled={!trimmedName || !query}
+          disabled={!trimmedName || !query || saving}
         >
           {replacing ? 'Replace' : 'Save'}
         </button>
@@ -152,4 +169,6 @@
       Save this search
     </button>
   {/if}
+
+  <SavedSearchSync />
 </fieldset>
