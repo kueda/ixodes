@@ -6,7 +6,7 @@ import tsparser from "@typescript-eslint/parser";
 
 export default defineConfig([
   {
-    ignores: [".svelte-kit/**", "build/**", "playwright.config.ts"]
+    ignores: [".claude/worktrees/**", ".svelte-kit/**", "build/**", "playwright.config.ts"]
   },
   {
     files: ["**/*.{js,mjs,cjs}"],

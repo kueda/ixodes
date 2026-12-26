@@ -5,6 +5,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit()],
 	test: {
-		exclude: ['**/node_modules/**', '**/tests/**']
+		exclude: ['.claude/worktrees/**', '**/node_modules/**', '**/tests/**']
 	}
 });
