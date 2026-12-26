@@ -16,6 +16,7 @@
 		"test:e2e:ui": "playwright test --ui"
 	},
 	"devDependencies": {
+		"@atproto/lex-document": "^0.2.3",
 		"@eslint/js": "^9.36.0",
 		"@playwright/test": "^1.56.0",
 		"@skeletonlabs/skeleton": "^5.0.7",
@@ -37,6 +38,7 @@
 		"vitest": "^3.2.4"
 	},
 	"dependencies": {
+		"@atproto/oauth-client-browser": "^0.6.2",
 		"@lucide/svelte": "^0.544.0",
 		"maplibre-gl": "^5.8.0"
 	}

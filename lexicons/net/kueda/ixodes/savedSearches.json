@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "net.kueda.ixodes.savedSearches",
+  "defs": {
+    "main": {
+      "type": "space",
+      "description": "Someone's saved searches, which only they can read.",
+      "key": "literal:self",
+      "title": "Ixodes saved searches",
+      "collections": ["net.kueda.ixodes.savedSearch"]
+    }
+  }
+}

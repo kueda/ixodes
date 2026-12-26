@@ -1,0 +1,29 @@
+{
+  "lexicon": 1,
+  "id": "net.kueda.ixodes.savedSearch",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A search for iNaturalist observations. The record key is the unpadded base64url SHA-256 hash of the name, so names are unique.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["name", "query", "updatedAt"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string",
+            "description": "Filters as a URL query string, mostly iNaturalist API parameters, e.g. taxon_id=6930&photos=true"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "When this was last saved."
+          }
+        }
+      }
+    }
+  }
+}
