@@ -222,6 +222,16 @@ describe('the stored tokens', () => {
     expect(Object.fromEntries(init.body)).toEqual({ client_id: 'client', token: 'oauth' });
   });
 
+  it('are forgotten even if iNat refuses to revoke them', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    store({ jwt: fresh, accessToken: 'oauth' });
+    fetchMock.mockResolvedValue(json({}, 403));
+    signOut();
+    expect(stored.size).toBe(0);
+    await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
+    consoleError.mockRestore();
+  });
+
   it('have nothing to revoke when the user did not stay signed in', () => {
     store({ jwt: fresh });
     signOut();

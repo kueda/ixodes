@@ -140,11 +140,12 @@ export function signOut(): void {
   // This browser forgets the tokens even if this can't tell iNat
   forgetTokens();
   if (!accessToken) return;
-  // Without custom headers, this reaches iNat even if iNat doesn't let us read the response
   fetch(`${SITE_URL}/oauth/revoke`, {
     method: 'POST',
     body: new URLSearchParams({ client_id: env.PUBLIC_INAT_CLIENT_ID ?? '', token: accessToken }),
     keepalive: true
+  }).then(response => {
+    if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
   }).catch(e => console.error('Error revoking the iNaturalist access token:', e));
 }
 
