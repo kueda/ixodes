@@ -31,7 +31,7 @@
     type NotificationItem,
     type Outcome
   } from '$lib/utils/notifications';
-  import { notificationCount, refreshNotificationCount } from '$lib/notificationCount.svelte';
+  import { refreshUnreadCounts, unreadCounts } from '$lib/unreadCounts.svelte';
   import { speciesOf } from '$lib/utils/taxonomy';
   import AttentionRow from './AttentionRow.svelte';
   import NotificationRow from './NotificationRow.svelte';
@@ -131,7 +131,7 @@
 
   function refresh() {
     load();
-    refreshNotificationCount();
+    refreshUnreadCounts();
   }
 
   /** Find out how familiar the people who disagree with me are with what they suggested */
@@ -202,7 +202,7 @@
       }
       try {
         await markViewed(observationId);
-        refreshNotificationCount();
+        refreshUnreadCounts();
         outcomes[observationId] = { message: `${message} Marked as read.`, done: true };
       } catch {
         outcomes[observationId] = { message: `${message} Couldn't mark it as read.`, done: false };
@@ -253,7 +253,7 @@
         if (progress) progress.done += 1;
       }
     });
-    await refreshNotificationCount();
+    await refreshUnreadCounts();
     progress = null;
     failedCount = failed.length;
     // There may be more unread notifications than we could load the first time
@@ -348,9 +348,9 @@
       </button>
     </div>
 
-    {#if isEmpty && notificationCount.value}
+    {#if isEmpty && unreadCounts.notifications}
       <p>
-        iNaturalist has {notificationCount.value.toLocaleString('en')} more that this page can't
+        iNaturalist has {unreadCounts.notifications.toLocaleString('en')} more that this page can't
         show, because they aren't about observations.
         <a class="anchor" href="https://www.inaturalist.org/home">See them on iNaturalist</a>
       </p>

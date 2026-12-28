@@ -2,18 +2,19 @@ import { test, expect, type Page } from '@playwright/test';
 
 const jwt = `x.${btoa(JSON.stringify({ user_id: 99 }))}.x`;
 
-async function signIn(page: Page, counts: number[]) {
+async function signIn(page: Page, counts: number[], messages = 0) {
   await page.addInitScript(value => localStorage.setItem('ixodes.jwt', value), jwt);
   let requests = 0;
   await page.route('**/v2/users/notification_counts', route => {
     const count = counts[Math.min(requests, counts.length - 1)];
     requests += 1;
-    return route.fulfill({ json: { updates_count: count } });
+    return route.fulfill({ json: { updates_count: count, messages_count: messages } });
   });
   return () => requests;
 }
 
 const header = (page: Page) => page.getByRole('banner').first();
+const messagesLink = (page: Page) => header(page).getByRole('link', { name: /^Messages/ });
 const notificationsLink = (page: Page) => (
   header(page).getByRole('link', { name: /^Notifications/ })
 );
@@ -89,6 +90,24 @@ test('shows no count when everything has been read', async ({ page }) => {
   await expect(notificationsLink(page)).toHaveAccessibleName('Notifications');
 });
 
+test('links to unread messages on iNat', async ({ page }) => {
+  await signIn(page, [5], 2);
+  await page.goto('/observations');
+  await expect(messagesLink(page)).toHaveAccessibleName('Messages 2 unread');
+  await expect(messagesLink(page)).toHaveAttribute('href', 'https://www.inaturalist.org/messages');
+  // They're counted separately
+  await expect(notificationsLink(page)).toHaveAccessibleName('Notifications 5 unread');
+  await header(page).getByRole('button', { name: 'Sign out' }).click();
+  await expect(messagesLink(page)).toHaveCount(0);
+});
+
+test('does not mention messages when they have all been read', async ({ page }) => {
+  await signIn(page, [5]);
+  await page.goto('/observations');
+  await expect(notificationsLink(page)).toHaveAccessibleName('Notifications 5 unread');
+  await expect(messagesLink(page)).toHaveCount(0);
+});
+
 test('updates the count when coming back to the tab', async ({ page }) => {
   await signIn(page, [5, 7]);
   await page.goto('/observations');
@@ -141,10 +160,11 @@ test('offers to sign in again when the sign-in has expired', async ({ page }) =>
 });
 
 test('fits on a phone and leaves observations the rest of the screen', async ({ page }) => {
-  await signIn(page, [1234]);
+  await signIn(page, [1234], 12);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/observations');
   await expect(notificationsLink(page)).toHaveAccessibleName('Notifications 1,234 unread');
+  await expect(messagesLink(page)).toBeInViewport({ ratio: 1 });
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
     return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
@@ -154,7 +174,7 @@ test('fits on a phone and leaves observations the rest of the screen', async ({ 
 
 for (const signedIn of [false, true]) {
   test(`says what this is when signed ${signedIn ? 'in' : 'out'}`, async ({ page }) => {
-    if (signedIn) await signIn(page, [1234]);
+    if (signedIn) await signIn(page, [1234], 12);
     // The narrowest it needs to fit
     await page.setViewportSize({ width: 360, height: 640 });
     await page.goto('/observations');
@@ -162,6 +182,11 @@ for (const signedIn of [false, true]) {
     const auth = signedIn
       ? header(page).getByRole('button', { name: 'Sign out' })
       : header(page).getByRole('link', { name: 'Sign in' });
+    if (signedIn) {
+      const nav = (await header(page).getByRole('navigation').boundingBox())!;
+      const messages = (await messagesLink(page).boundingBox())!;
+      expect(nav.x + nav.width).toBeLessThanOrEqual(messages.x);
+    }
     const [aboutBox, authBox] = [await about.boundingBox(), await auth.boundingBox()];
     expect(aboutBox!.x + aboutBox!.width).toBeLessThanOrEqual(authBox!.x);
     expect(authBox!.x + authBox!.width).toBeLessThanOrEqual(360);

@@ -5,7 +5,7 @@ vi.mock('./auth', () => ({ storedJwt }));
 
 import {
   addIdentification,
-  fetchNotificationCount,
+  fetchUnreadCounts,
   fetchUnreadUpdates,
   markObservationViewed,
   setIdentificationCurrent
@@ -30,7 +30,7 @@ afterEach(() => {
 describe('signing requests', () => {
   it('fails without asking iNat when the sign-in is missing or expired', async () => {
     storedJwt.mockReturnValue(undefined);
-    await expect(fetchNotificationCount()).rejects.toMatchObject({ status: 401 });
+    await expect(fetchUnreadCounts()).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -73,10 +73,10 @@ describe('fetchUnreadUpdates', () => {
   });
 });
 
-describe('fetchNotificationCount', () => {
-  it('counts updates but not messages', async () => {
+describe('fetchUnreadCounts', () => {
+  it('counts updates and messages separately', async () => {
     fetchMock.mockResolvedValue(json({ updates_count: 12, messages_count: 3 }));
-    await expect(fetchNotificationCount()).resolves.toBe(12);
+    await expect(fetchUnreadCounts()).resolves.toEqual({ notifications: 12, messages: 3 });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.inaturalist.org/v2/users/notification_counts');
     expect(init.headers.Authorization).toBe('jwt');
