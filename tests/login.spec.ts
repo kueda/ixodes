@@ -8,7 +8,12 @@ async function mockInat(
   page: Page,
   callbackParams: (state: string) => Record<string, string>
 ) {
-  const seen: { authorize?: URLSearchParams; token?: URLSearchParams; bearer?: string } = {};
+  const seen: {
+    authorize?: URLSearchParams;
+    token?: URLSearchParams;
+    bearer?: string;
+    revoked?: URLSearchParams;
+  } = {};
   await page.route('https://www.inaturalist.org/oauth/authorize?*', route => {
     seen.authorize = new URL(route.request().url()).searchParams;
     const callback = new URL(seen.authorize.get('redirect_uri')!);
@@ -25,6 +30,10 @@ async function mockInat(
     seen.bearer = route.request().headers().authorization;
     return route.fulfill({ headers: cors, json: { api_token: jwt } });
   });
+  await page.route('https://www.inaturalist.org/oauth/revoke', route => {
+    seen.revoked = new URLSearchParams(route.request().postData()!);
+    return route.fulfill({ headers: cors, json: {} });
+  });
   await page.route('**/users/new_updates.json?**', route => route.fulfill({ json: [] }));
   await page.route('**/v2/users/notification_counts', route => (
     route.fulfill({ json: { updates_count: 0 } })
@@ -32,9 +41,21 @@ async function mockInat(
   return seen;
 }
 
-async function signIn(page: Page) {
+const readStorage = (page: Page) => page.evaluate(() => (
+  JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie])
+));
+
+async function goToInat(page: Page, { keepSignedIn = false } = {}) {
   await page.goto('/notifications');
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+  const checkbox = page.getByRole('checkbox', { name: 'Keep me signed in' });
+  await expect(checkbox).not.toBeChecked();
+  if (keepSignedIn) await checkbox.check();
+  await page.getByRole('button', { name: 'Continue to iNaturalist' }).click();
+}
+
+async function signIn(page: Page, options?: { keepSignedIn?: boolean }) {
+  await goToInat(page, options);
   await page.getByRole('link', { name: 'Back to Ixodes' }).click();
 }
 
@@ -53,22 +74,52 @@ test('signs in with PKCE and without a client secret', async ({ page }) => {
   expect(seen.authorize!.get('code_challenge')).toBe(challenge);
   expect(seen.bearer).toBe('Bearer oauth');
 
-  // The access token never expires, so it shouldn't be left lying around
-  const stored = await page.evaluate(() => (
-    JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie])
-  ));
-  expect(stored).not.toContain('oauth');
+  // The access token never expires, so it shouldn't be left lying around unless someone asks
+  expect(await readStorage(page)).not.toContain('oauth');
 
   await page.reload();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+  expect(seen.revoked).toBeUndefined();
+});
+
+test('renews an expired sign-in for people who ask to stay signed in', async ({ page }) => {
+  const seen = await mockInat(page, state => ({ code: 'the-code', state }));
+  await signIn(page, { keepSignedIn: true });
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+  const expired = `x.${btoa(JSON.stringify({ user_id: 99, exp: 1 }))}.x`;
+  await page.evaluate(value => localStorage.setItem('ixodes.jwt', value), expired);
+  seen.bearer = undefined;
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('ixodes.jwt'))).toBe(jwt);
+  expect(seen.bearer).toBe('Bearer oauth');
+  await expect(page.getByText('Your sign-in has expired.')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect.poll(() => seen.revoked?.get('token')).toBe('oauth');
+  expect(await readStorage(page)).not.toContain('oauth');
+});
+
+test('asks to sign in again when iNat no longer accepts the access token', async ({ page }) => {
+  await mockInat(page, state => ({ code: 'the-code', state }));
+  await signIn(page, { keepSignedIn: true });
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.route('https://www.inaturalist.org/users/api_token', route => (
+    route.fulfill({ status: 401, headers: cors, json: {} })
+  ));
+  const expired = `x.${btoa(JSON.stringify({ user_id: 99, exp: 1 }))}.x`;
+  await page.evaluate(value => localStorage.setItem('ixodes.jwt', value), expired);
+  await page.reload();
+  await expect(page.getByText('Your sign-in has expired.')).toBeVisible();
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 
 test('signs in when the browser loses sessionStorage on the way', async ({ page }) => {
   // Firefox does this on Android
   await mockInat(page, state => ({ code: 'the-code', state }));
-  await page.goto('/notifications');
-  await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+  await goToInat(page);
   const callback = await page.getByRole('link', { name: 'Back to Ixodes' }).getAttribute('href');
   await page.goto('/observations');
   await page.evaluate(() => sessionStorage.clear());

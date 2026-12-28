@@ -8,7 +8,14 @@ const SITE_URL = 'https://www.inaturalist.org';
 const STATE_KEY = 'ixodes.oauthState';
 const VERIFIER_KEY = 'ixodes.oauthVerifier';
 
+// iNat's JWTs last about a day
 const JWT_KEY = 'ixodes.jwt';
+// Whether to keep the access token when the user comes back from iNat
+const KEEP_KEY = 'ixodes.keepSignedIn';
+// Only stored for people who ask to stay signed in, because it works until it's revoked
+const ACCESS_TOKEN_KEY = 'ixodes.accessToken';
+// Renew JWTs a little early so they don't expire on the way to iNat
+const RENEWAL_MARGIN_MS = 5 * 60_000;
 
 export function randomToken(): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(32)));
@@ -41,12 +48,11 @@ async function fetchJson(fetchFn: typeof fetch, url: string, init: RequestInit) 
   return response.json();
 }
 
-export async function getJwt({ code, verifier, redirectUrl }: {
+export async function getAccessToken({ code, verifier, redirectUrl }: {
   code: string;
   verifier: string;
   redirectUrl: string;
 }, fetchFn: typeof fetch): Promise<string> {
-  // This token never expires, so don't store it anywhere
   const { access_token: accessToken } = await fetchJson(fetchFn, `${SITE_URL}/oauth/token`, {
     method: 'POST',
     headers: { Accept: 'application/json' },
@@ -58,9 +64,24 @@ export async function getJwt({ code, verifier, redirectUrl }: {
       grant_type: 'authorization_code'
     })
   });
-  const { api_token: jwt } = await fetchJson(fetchFn, `${SITE_URL}/users/api_token`, {
-    headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` }
+  if (!accessToken) throw new Error('iNaturalist did not return an access token');
+  return accessToken;
+}
+
+/** Get a new JWT, or undefined if iNat no longer accepts the access token */
+export async function getJwt(
+  accessToken: string,
+  fetchFn: typeof fetch
+): Promise<string | undefined> {
+  const response = await fetchFn(`${SITE_URL}/users/api_token`, {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
+    cache: 'no-store',
+    // iNat might send unauthenticated requests to its login page
+    redirect: 'manual'
   });
+  if (response.status === 401 || response.type === 'opaqueredirect') return undefined;
+  if (!response.ok) throw new Error(`iNaturalist responded with ${response.status}`);
+  const { api_token: jwt } = await response.json();
   if (!jwt) throw new Error('iNaturalist did not return an API token');
   return jwt;
 }
@@ -70,7 +91,9 @@ function callbackUrl(): string {
 }
 
 /** Send the user to iNat to sign in. Only call this in the browser. */
-export async function startLogin(): Promise<void> {
+export async function startLogin(
+  { keepSignedIn = false }: { keepSignedIn?: boolean } = {}
+): Promise<void> {
   // iNat's own error for this doesn't say what's wrong
   if (!env.PUBLIC_INAT_CLIENT_ID) throw new Error('PUBLIC_INAT_CLIENT_ID is not set');
   const state = randomToken();
@@ -78,9 +101,10 @@ export async function startLogin(): Promise<void> {
   // Not sessionStorage, because Firefox for Android can lose that on the way to iNat and back
   localStorage.setItem(STATE_KEY, state);
   localStorage.setItem(VERIFIER_KEY, verifier);
+  if (keepSignedIn) localStorage.setItem(KEEP_KEY, 'true');
+  else localStorage.removeItem(KEEP_KEY);
   const challenge = await codeChallenge(verifier);
-  // Replace this page so that going back from iNat doesn't immediately return to iNat
-  location.replace(authorizeUrl({ state, challenge, redirectUrl: callbackUrl() }));
+  location.assign(authorizeUrl({ state, challenge, redirectUrl: callbackUrl() }));
 }
 
 /** Finish signing in with what iNat sent back. Only call this in the browser. */
@@ -89,6 +113,8 @@ export async function finishLogin(params: URLSearchParams): Promise<void> {
   const verifier = localStorage.getItem(VERIFIER_KEY);
   localStorage.removeItem(STATE_KEY);
   localStorage.removeItem(VERIFIER_KEY);
+  const keepSignedIn = localStorage.getItem(KEEP_KEY) === 'true';
+  localStorage.removeItem(KEEP_KEY);
 
   const code = params.get('code');
   if (params.get('error') === 'access_denied') throw new Error('Ixodes was not authorized');
@@ -96,33 +122,95 @@ export async function finishLogin(params: URLSearchParams): Promise<void> {
   if (!verifier || !expectedState) throw new Error('Ixodes lost track of this sign-in');
   if (params.get('state') !== expectedState) throw new Error('This sign-in was not started here');
 
-  localStorage.setItem(
-    JWT_KEY, await getJwt({ code, verifier, redirectUrl: callbackUrl() }, fetch)
-  );
+  const accessToken = await getAccessToken({ code, verifier, redirectUrl: callbackUrl() }, fetch);
+  const jwt = await getJwt(accessToken, fetch);
+  if (!jwt) throw new Error('iNaturalist did not accept this sign-in');
+  localStorage.setItem(JWT_KEY, jwt);
+  if (keepSignedIn) localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  else localStorage.removeItem(ACCESS_TOKEN_KEY);
+}
+
+function forgetTokens(): void {
+  localStorage.removeItem(JWT_KEY);
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
 export function signOut(): void {
-  localStorage.removeItem(JWT_KEY);
+  const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+  // This browser forgets the tokens even if this can't tell iNat
+  forgetTokens();
+  if (!accessToken) return;
+  // Without custom headers, this reaches iNat even if iNat doesn't let us read the response
+  fetch(`${SITE_URL}/oauth/revoke`, {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: env.PUBLIC_INAT_CLIENT_ID ?? '', token: accessToken }),
+    keepalive: true
+  }).catch(e => console.error('Error revoking the iNaturalist access token:', e));
 }
 
-/** The user a JWT belongs to. This doesn't verify the token; iNat does that when we use it. */
-function jwtUserId(jwt: string): number | undefined {
+/** What a JWT says. This doesn't verify the token; iNat does that when we use it. */
+function parseJwt(jwt: string | null): { userId?: number; expiresAt: number } | undefined {
+  if (!jwt) return undefined;
   try {
     const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    // Browsers can't always tell when iNat rejects a token, so check whether it expired here
-    if (payload.exp * 1000 <= Date.now()) return undefined;
-    return Number(payload.user_id) || undefined;
+    return {
+      userId: Number(payload.user_id) || undefined,
+      expiresAt: payload.exp === undefined ? Infinity : payload.exp * 1000
+    };
   } catch {
     return undefined;
   }
 }
 
-/** The signed in user's JWT, unless it has expired */
-export function storedJwt(): string | undefined {
+/** The stored JWT, if it will still be good after a while */
+function storedJwt(marginMs = 0): string | undefined {
   const jwt = localStorage.getItem(JWT_KEY);
-  return jwt && jwtUserId(jwt) ? jwt : undefined;
+  const parsed = parseJwt(jwt);
+  // Browsers can't always tell when iNat rejects a token, so check whether it expired here
+  if (!jwt || !parsed?.userId || parsed.expiresAt <= Date.now() + marginMs) return undefined;
+  return jwt;
+}
+
+async function renewJwt(accessToken: string): Promise<string | undefined> {
+  let jwt: string | undefined;
+  try {
+    jwt = await getJwt(accessToken, fetch);
+  } catch (e) {
+    const current = storedJwt();
+    if (current) return current;
+    // This could be a bad connection, so stay signed in. But browsers can also hide the reason iNat
+    // refused, so say what to do if it's not temporary.
+    throw new Error(
+      "Couldn't renew your sign-in. If this keeps happening, sign out and sign in again.",
+      { cause: e }
+    );
+  }
+  // The user may have signed out or signed in again in the meantime, maybe in another tab
+  if (localStorage.getItem(ACCESS_TOKEN_KEY) !== accessToken) return storedJwt();
+  if (jwt) localStorage.setItem(JWT_KEY, jwt);
+  else forgetTokens();
+  return jwt;
+}
+
+let renewal: Promise<string | undefined> | undefined;
+
+/**
+ * A JWT to make requests with, or undefined if the user needs to sign in. This gets a new one when
+ * necessary if the user asked to stay signed in.
+ */
+export async function currentJwt(): Promise<string | undefined> {
+  const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+  if (!accessToken) return storedJwt();
+  const jwt = storedJwt(RENEWAL_MARGIN_MS);
+  if (jwt) return jwt;
+  // Pages make several requests at once, and they only need one JWT
+  renewal ??= renewJwt(accessToken).finally(() => { renewal = undefined; });
+  return renewal;
 }
 
 export function currentUserId(): number | undefined {
-  return jwtUserId(localStorage.getItem(JWT_KEY) ?? '');
+  // It doesn't matter if the JWT expired when we can get another
+  const renewable = localStorage.getItem(ACCESS_TOKEN_KEY) !== null;
+  const jwt = renewable ? localStorage.getItem(JWT_KEY) : storedJwt();
+  return parseJwt(jwt ?? null)?.userId;
 }

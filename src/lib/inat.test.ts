@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const storedJwt = vi.hoisted(() => vi.fn());
-vi.mock('./auth', () => ({ storedJwt }));
+const currentJwt = vi.hoisted(() => vi.fn());
+vi.mock('./auth', () => ({ currentJwt }));
 
 import {
   addIdentification,
@@ -18,7 +18,7 @@ function json(body: unknown, status = 200) {
 const fetchMock = vi.fn();
 
 beforeEach(() => {
-  storedJwt.mockReturnValue('jwt');
+  currentJwt.mockResolvedValue('jwt');
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('signing requests', () => {
   it('fails without asking iNat when the sign-in is missing or expired', async () => {
-    storedJwt.mockReturnValue(undefined);
+    currentJwt.mockResolvedValue(undefined);
     await expect(fetchNotificationCount()).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
