@@ -383,6 +383,47 @@ test('quality grades can be combined', async ({ page }) => {
   await expect(page).not.toHaveURL(/quality_grade/);
 });
 
+test('iconic taxa can be combined', async ({ page }) => {
+  await mockApi(page);
+  const taxa: (string | null)[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/v1/observations' && !url.searchParams.has('return_bounds')) {
+      taxa.push(url.searchParams.get('iconic_taxa') || null);
+    }
+  });
+  await page.goto('/observations');
+  await expect(page.locator('.observation')).toBeVisible();
+  await page.getByRole('button', { name: 'Show other taxon fields' }).click();
+  const input = page.getByRole('combobox', { name: 'Iconic Taxa' });
+  const option = (name: string) => options(page).filter({ hasText: name });
+  const removeButton = (name: string) => page.getByRole('button', { name: `Remove ${name}` });
+
+  await input.click();
+  await expect(options(page)).toHaveCount(13);
+  await option('Insects').click();
+  await expect.poll(() => taxa.at(-1)).toBe('Insecta');
+  // The menu stays open, and typing narrows it down
+  await input.pressSequentially('bir');
+  await expect(options(page)).toHaveCount(1);
+  await option('Birds').click();
+  // The same order no matter which was first, so that saved searches match
+  await expect.poll(() => taxa.at(-1)).toBe('Aves,Insecta');
+  await expect(input).toHaveValue('');
+  await expect(options(page)).toHaveCount(13);
+  await expect(option('Birds')).toHaveAttribute('aria-selected', 'true');
+
+  await page.reload();
+  await expect(removeButton('Birds')).toBeVisible();
+  await expect(removeButton('Insects')).toBeVisible();
+
+  await removeButton('Birds').click();
+  await expect.poll(() => taxa.at(-1)).toBe('Insecta');
+  await removeButton('Insects').click();
+  await expect.poll(() => taxa.at(-1)).toBe(null);
+  await expect(page).not.toHaveURL(/iconic_taxa/);
+});
+
 test('the count and view switcher are equally far from the sides of the map', async ({ page }) => {
   await mockApi(page);
   await page.goto('/observations');
