@@ -95,6 +95,24 @@ test('collapses by user and by observation', async ({ page }) => {
   await expect(rows(page).first()).toContainText('1 comment and 1 fave from user123 and user456');
 });
 
+test('links the photo and taxon to the observation', async ({ page }) => {
+  await mockInat(page);
+  const url = 'https://www.inaturalist.org/observations/1';
+  await page.route(url, route => route.fulfill({ body: 'Observation page' }));
+  await page.goto('/notifications?by=observation');
+  const row = rows(page).first();
+  await expect(row.getByRole('link', { name: 'View Common 1' })).toHaveAttribute('href', url);
+
+  // The taxon is inside the summary, but the rest of the summary still opens the details
+  await row.getByText('1 comment and 1 fave').click();
+  await expect(row.locator('details')).toHaveAttribute('open');
+  await row.locator('summary').getByText('Common 1').click();
+  await expect(page).toHaveURL(url);
+  await page.goBack();
+  await row.getByRole('link', { name: 'View Common 1' }).click();
+  await expect(page).toHaveURL(url);
+});
+
 test('restyles the name when a refresh brings in a taxon', async ({ page }) => {
   let taxon: object | null = null;
   await mockInat(page, { updates: [update(5, 3, 'ActsAsVotable::Vote', 103)] });

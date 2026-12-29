@@ -49,6 +49,8 @@
       : taxonLabel(observation?.taxon) || `observation ${group.observationIds[0]}`
   );
 
+  let url = $derived(`https://www.inaturalist.org/observations/${group.observationIds[0]}`);
+
   // One person can add a lot at once, so start with anything they wrote. An observation's
   // notifications stay in order, since they can be a conversation.
   let entries = $derived(
@@ -102,8 +104,8 @@
 
 <li class="notification-group card preset-outlined-surface-200-800 p-3">
   <div class="flex items-start gap-3">
-    <div class="w-14 shrink-0 overflow-hidden rounded-md">
-      {#if view === 'user'}
+    {#if view === 'user'}
+      <div class="w-14 shrink-0 overflow-hidden rounded-md">
         {#if user?.icon || user?.icon_url}
           <img
             class="aspect-square w-full object-cover"
@@ -118,12 +120,16 @@
             {user?.login[0] ?? '?'}
           </div>
         {/if}
-      {:else if observation}
-        <ObservationMediaThumbnail {observation} />
-      {:else}
-        <div class="aspect-square w-full preset-filled-surface-200-800"></div>
-      {/if}
-    </div>
+      </div>
+    {:else}
+      <a class="w-14 shrink-0 overflow-hidden rounded-md" href={url} aria-label="View {label}">
+        {#if observation}
+          <ObservationMediaThumbnail {observation} />
+        {:else}
+          <div class="aspect-square w-full preset-filled-surface-200-800"></div>
+        {/if}
+      </a>
+    {/if}
 
     <details class="group min-w-0 grow">
       <!-- Text can wrap underneath the browser's own triangle, so this has one in its own column -->
@@ -143,11 +149,14 @@
             <strong>{user?.login ?? 'Unknown user'}</strong>
             added {summarizeCounts(group.items)}
           {:else}
-            {#if observation}
-              <TaxonName taxon={observation.taxon} numLines={2} firstClass="font-bold" />
-            {:else}
-              <strong>Observation {group.observationIds[0]}</strong>
-            {/if}
+            <!-- Only as wide as the name, so tapping anywhere else still opens the details -->
+            <a class="block w-fit max-w-full hover:underline" href={url}>
+              {#if observation}
+                <TaxonName taxon={observation.taxon} numLines={2} firstClass="font-bold" />
+              {:else}
+                <strong>Observation {group.observationIds[0]}</strong>
+              {/if}
+            </a>
             <div class="text-sm">{summarizeCounts(group.items)} from {actorNames}</div>
           {/if}
         </div>
