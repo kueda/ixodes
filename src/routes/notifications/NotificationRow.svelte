@@ -125,21 +125,32 @@
       {/if}
     </div>
 
-    <details class="min-w-0 grow">
-      <summary class="cursor-pointer">
-        {#if view === 'user'}
-          <strong>{user?.login ?? 'Unknown user'}</strong>
-          added {summarizeCounts(group.items)}
-        {:else}
-          <div class="inline-block align-top">
+    <details class="group min-w-0 grow">
+      <!-- Text can wrap underneath the browser's own triangle, so this has one in its own column -->
+      <summary
+        class="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden"
+      >
+        <svg
+          viewBox="0 0 10 10"
+          class="mt-[calc(0.5lh-5px)] size-2.5 shrink-0 group-open:rotate-90"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M1 0.5 9.5 5 1 9.5Z" />
+        </svg>
+        <div class="min-w-0">
+          {#if view === 'user'}
+            <strong>{user?.login ?? 'Unknown user'}</strong>
+            added {summarizeCounts(group.items)}
+          {:else}
             {#if observation}
               <TaxonName taxon={observation.taxon} numLines={2} firstClass="font-bold" />
             {:else}
               <strong>Observation {group.observationIds[0]}</strong>
             {/if}
             <div class="text-sm">{summarizeCounts(group.items)} from {actorNames}</div>
-          </div>
-        {/if}
+          {/if}
+        </div>
       </summary>
       <ul class="mt-3 space-y-2 text-sm">
         {#each entries as item (item.id)}

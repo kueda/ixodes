@@ -159,6 +159,31 @@ test('keeps entries to one line and puts the ones with comments first', async ({
   }
 });
 
+test('long names stay beside the triangle', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const taxon = {
+    id: 40, name: 'Diadophis punctatus amabilis', rank: 'subspecies', rank_level: 5,
+    preferred_common_name: 'Pacific Ringneck Snake With an Unusually Long Name'
+  };
+  await mockInat(page, {
+    updates: [update(1, 8, 'ActsAsVotable::Vote', 101), lowPriority[4]],
+    extra: [{ ...observations[0], id: 8, taxon }]
+  });
+  await page.goto('/notifications?by=observation');
+  await expect(rows(page)).toHaveCount(2);
+  const lefts: number[] = [];
+  for (const [i, name] of ['Pacific Ringneck', 'Common 3'].entries()) {
+    const summary = rows(page).nth(i).locator('summary');
+    const triangle = (await summary.locator('svg').boundingBox())!;
+    const text = (await summary.getByText(name).boundingBox())!;
+    expect(text.x).toBeGreaterThanOrEqual(triangle.x + triangle.width);
+    expect(text.y).toBeLessThan(triangle.y);
+    expect(text.y + text.height).toBeGreaterThan(triangle.y + triangle.height);
+    lefts.push(text.x);
+  }
+  expect(lefts[0]).toBe(lefts[1]);
+});
+
 const duck = {
   id: 4, name: 'Anas', preferred_common_name: 'Dabbling Ducks', rank: 'genus', rank_level: 20,
   ancestor_ids: [1, 4]

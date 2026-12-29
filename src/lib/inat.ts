@@ -81,11 +81,14 @@ export async function fetchUnreadUpdates(): Promise<UnreadUpdates> {
   return { updates, atLimit: responses.some(r => r.length >= MAX_UPDATES) };
 }
 
-/** How many notifications of any kind are unread, including ones that aren't about observations */
-export async function fetchNotificationCount(): Promise<number> {
+/**
+ * How many notifications of any kind are unread, including ones that aren't about observations, and
+ * how many messages are
+ */
+export async function fetchUnreadCounts(): Promise<{ notifications: number; messages: number }> {
   const response = await request(`${API_V2_URL}/users/notification_counts`);
-  const { updates_count: count } = await response.json();
-  return count;
+  const { updates_count: notifications, messages_count: messages } = await response.json();
+  return { notifications, messages };
 }
 
 export async function markObservationViewed(observationId: number): Promise<void> {
