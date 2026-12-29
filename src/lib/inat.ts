@@ -1,4 +1,4 @@
-import { storedJwt } from './auth';
+import { currentJwt } from './auth';
 import type { UnreadUpdates, UpdateAction } from '$lib/types/inaturalist';
 
 const SITE_URL = 'https://www.inaturalist.org';
@@ -16,7 +16,7 @@ async function request(
   url: string,
   { method = 'GET', body }: { method?: string; body?: object } = {}
 ): Promise<Response> {
-  const jwt = storedJwt();
+  const jwt = await currentJwt();
   if (!jwt) throw new InatError(401, 'Not signed in');
   const response = await fetch(url, {
     method,
