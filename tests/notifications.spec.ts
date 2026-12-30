@@ -275,7 +275,7 @@ test('filters everything else to my observations with either grouping', async ({
   await expect(attention).toHaveCount(3);
   await expect(rows(page)).toHaveCount(4);
 
-  await page.getByRole('checkbox', { name: 'Only your observations' }).check();
+  await page.getByText('Only your observations').click();
   await expect(page).toHaveURL('/notifications?by=observation&mine=true');
   await expect(rows(page)).toHaveCount(1);
   // These are important no matter whose observations they're about
@@ -295,7 +295,7 @@ test('filters everything else to my observations with either grouping', async ({
   await expect(page.getByText('Nothing else is about your observations.')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   expect(marked).toEqual([10]);
-  await page.getByRole('checkbox', { name: 'Only your observations' }).uncheck();
+  await page.getByText('Only your observations').click();
   await expect(page).toHaveURL('/notifications');
   await expect(attention).toHaveCount(3);
   await expect(rows(page)).toHaveCount(2);

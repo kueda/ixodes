@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import inatjs from 'inaturalistjs';
-  import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
+  import { SegmentedControl, Switch } from '@skeletonlabs/skeleton-svelte';
   import ScientificName from '$lib/components/ScientificName.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -428,17 +428,19 @@
               {/each}
             </SegmentedControl.Control>
           </SegmentedControl>
-          <label class="mx-2 mr-auto flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              class="checkbox"
-              checked={onlyMine}
-              onchange={e => goto(viewUrl({ mine: e.currentTarget.checked }), {
-                noScroll: true, keepFocus: true
-              })}
-            />
-            Only your observations
-          </label>
+          <Switch
+            class="mr-auto sm:ml-2"
+            checked={onlyMine}
+            onCheckedChange={e => goto(viewUrl({ mine: e.checked }), {
+              noScroll: true, keepFocus: true
+            })}
+          >
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            <Switch.Label class="text-sm font-normal">Only your observations</Switch.Label>
+            <Switch.HiddenInput />
+          </Switch>
           {#if rest.length === 0}
             <!-- There's nothing to mark as read -->
           {:else if confirmingRest}
