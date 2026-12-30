@@ -13,6 +13,8 @@ export interface NotificationItem {
   createdAt: string;
   observationId: number;
   observation?: Observation;
+  // Whether this is about an observation I made
+  mine: boolean;
   // Missing when the observation details don't include the notifier, e.g. because it was deleted
   // or because the API returned a cached copy of the observation
   user?: User;
@@ -89,6 +91,7 @@ function resolveNotification(
     createdAt: update.created_at,
     observationId: Number(update.resource_id),
     observation,
+    mine,
     replied: false
   };
 

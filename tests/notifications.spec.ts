@@ -262,6 +262,42 @@ test('marking everything else as read leaves what needs a look', async ({ page }
   expect([...marked].sort()).toEqual([1, 2, 3]);
 });
 
+test('filters everything else to my observations with either grouping', async ({ page }) => {
+  const marked = await mockInat(page, {
+    updates: [...important.updates, update(10, 10, 'ActsAsVotable::Vote', 1001)],
+    extra: [
+      ...important.extra,
+      { ...observations[0], id: 10, user: me, comments: [], faves: [{ id: 1001, user: user123 }] }
+    ]
+  });
+  await page.goto('/notifications?by=observation');
+  const attention = page.locator('.attention-group');
+  await expect(attention).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(4);
+
+  await page.getByRole('link', { name: 'My observations' }).click();
+  await expect(page).toHaveURL('/notifications?by=observation&mine=true');
+  await expect(rows(page)).toHaveCount(1);
+  // These are important no matter whose observations they're about
+  await expect(attention).toHaveCount(3);
+
+  await page.getByRole('link', { name: 'By user' }).click();
+  await expect(page).toHaveURL('/notifications?mine=true');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('user123 added 1 fave');
+
+  // Marking things as read leaves what's filtered out alone
+  await page.getByRole('button', { name: 'Mark these read' }).click();
+  await page.getByRole('button', { name: 'Mark 1 observation as read' }).click();
+  await expect(page.getByText('Nothing else is about your observations.')).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  expect(marked).toEqual([10]);
+  await page.getByRole('link', { name: 'My observations' }).click();
+  await expect(page).toHaveURL('/notifications');
+  await expect(attention).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(2);
+});
+
 test('loads the next batch after marking when iNat had more', async ({ page }) => {
   await mockInat(page);
   let requests = 0;

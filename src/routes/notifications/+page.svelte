@@ -67,12 +67,14 @@
   let view = $derived<'observation' | 'user'>(
     page.url.searchParams.get('by') === 'observation' ? 'observation' : 'user'
   );
+  let onlyMine = $derived(page.url.searchParams.get('mine') === 'true');
   let prioritized = $derived(prioritize(items));
   let clusters = $derived(clusterByTaxonPair(prioritized.attention));
   let attentionCount = $derived(
     prioritized.attention.filter(g => !outcomes[g.observationIds[0]]?.done).length
   );
-  let rest = $derived(prioritized.rest);
+  // Things that need a look are important no matter whose observations they're about
+  let rest = $derived(onlyMine ? prioritized.rest.filter(i => i.mine) : prioritized.rest);
   let restGroups = $derived(view === 'user' ? groupByUser(rest) : groupByObservation(rest));
   let restObservationIds = $derived([...new Set(rest.map(i => i.observationId))]);
   let busy = $derived(loading || progress !== null);
@@ -97,6 +99,16 @@
       observations.push(...response.results);
     }
     return observations;
+  }
+
+  /** Link to this page with a different grouping or filter, keeping the other one */
+  function viewUrl(changes: { by?: 'observation' | 'user'; mine?: boolean }) {
+    const { by, mine } = { by: view, mine: onlyMine, ...changes };
+    const params = new URLSearchParams({
+      ...(by === 'observation' && { by }),
+      ...(mine && { mine: 'true' })
+    });
+    return params.size > 0 ? `/notifications?${params}` : '/notifications';
   }
 
   function isSignedOut(e: unknown) {
@@ -331,7 +343,7 @@
         <h2 class="h3" id="attention-heading">
           Needs a look ({attentionCount})
         </h2>
-      {:else if rest.length > 0}
+      {:else if prioritized.rest.length > 0}
         <p>Nothing here looks like it needs a response.</p>
       {:else if loading}
         <p role="status">Loading notifications…</p>
@@ -393,7 +405,7 @@
       </section>
     {/if}
 
-    {#if rest.length > 0}
+    {#if prioritized.rest.length > 0}
       <section class="space-y-2" class:opacity-50={loading} aria-labelledby="rest-heading">
         <h2 class="h3" id="rest-heading">Everything else</h2>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -402,7 +414,7 @@
               class="btn btn-sm {view === 'user' ? 'preset-filled' : 'preset-tonal'}"
               aria-current={view === 'user' ? 'page' : undefined}
               data-sveltekit-noscroll
-              href="/notifications"
+              href={viewUrl({ by: 'user' })}
             >
               By user
             </a>
@@ -410,12 +422,22 @@
               class="btn btn-sm {view === 'observation' ? 'preset-filled' : 'preset-tonal'}"
               aria-current={view === 'observation' ? 'page' : undefined}
               data-sveltekit-noscroll
-              href="/notifications?by=observation"
+              href={viewUrl({ by: 'observation' })}
             >
               By observation
             </a>
           </nav>
-          {#if confirmingRest}
+          <a
+            class="btn btn-sm mr-auto {onlyMine ? 'preset-filled' : 'preset-tonal'}"
+            aria-current={onlyMine ? 'true' : undefined}
+            data-sveltekit-noscroll
+            href={viewUrl({ mine: !onlyMine })}
+          >
+            My observations
+          </a>
+          {#if rest.length === 0}
+            <!-- There's nothing to mark as read -->
+          {:else if confirmingRest}
             <div class="flex items-center gap-2" role="alert">
               <button
                 type="button"
@@ -440,10 +462,13 @@
               disabled={busy}
               onclick={() => (confirmingRest = true)}
             >
-              Mark everything else read
+              {onlyMine ? 'Mark these read' : 'Mark everything else read'}
             </button>
           {/if}
         </div>
+        {#if rest.length === 0}
+          <p>Nothing else is about your observations.</p>
+        {/if}
         <ul class="space-y-2">
           {#each restGroups as group (group.key)}
             <NotificationRow
