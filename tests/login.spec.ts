@@ -48,7 +48,7 @@ const readStorage = (page: Page) => page.evaluate(() => (
 async function goToInat(page: Page, { keepSignedIn = false } = {}) {
   await page.goto('/notifications');
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
-  const checkbox = page.getByRole('checkbox', { name: 'Keep me signed in' });
+  const checkbox = page.getByRole('checkbox', { name: 'Stay signed in' });
   await expect(checkbox).not.toBeChecked();
   if (keepSignedIn) await checkbox.check();
   await page.getByRole('button', { name: 'Continue to iNaturalist' }).click();

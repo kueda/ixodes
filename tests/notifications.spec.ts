@@ -89,7 +89,7 @@ test('collapses by user and by observation', async ({ page }) => {
   await expect(rows(page).first().getByText('identified as Birds (Aves) on Common 2')).toBeVisible();
   await expect(rows(page).first().getByText('faved Common 1')).toBeVisible();
 
-  await page.getByRole('link', { name: 'By observation' }).click();
+  await page.getByText('By observation', { exact: true }).click();
   await expect(page).toHaveURL(/by=observation/);
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).first()).toContainText('1 comment and 1 fave from user123 and user456');
@@ -281,8 +281,10 @@ test('filters everything else to my observations with either grouping', async ({
   // These are important no matter whose observations they're about
   await expect(attention).toHaveCount(3);
 
-  await page.getByRole('link', { name: 'By user' }).click();
+  await page.getByText('By user', { exact: true }).click();
   await expect(page).toHaveURL('/notifications?mine=true');
+  await expect(page.getByRole('radio', { name: 'By user' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'By observation' })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Only your observations' })).toBeChecked();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText('user123 added 1 fave');
@@ -364,7 +366,7 @@ test('marks several at once and can stop partway through', async ({ page }) => {
   respond();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden();
   // The ones already on their way still count, but the rest don't get sent
-  await page.getByRole('link', { name: 'By observation' }).click();
+  await page.getByText('By observation', { exact: true }).click();
   await expect(rows(page)).toHaveCount(3);
   expect(started).toHaveLength(5);
 });
@@ -457,11 +459,11 @@ test('shows what someone wrote with a disagreeing ID', async ({ page }) => {
 
 test('withdraws my ID, marks it read, and can undo', async ({ page }) => {
   const { marked, sent } = await mockDisagreement(page);
-  await page.getByRole('button', { name: 'Withdraw my ID' }).click();
+  await page.getByRole('button', { name: 'Withdraw your ID' }).click();
   await expect(page.getByText('You withdrew your ID. Marked as read.')).toBeVisible();
   expect(marked).toEqual([9]);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Withdraw my ID' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Withdraw your ID' })).toBeVisible();
   expect(sent).toEqual([
     ['PUT', '/v1/identifications/901', { identification: { current: false } }],
     ['PUT', '/v1/identifications/901', { identification: { current: true } }]
@@ -496,7 +498,7 @@ test('leaves messages unread after withdrawing', async ({ page }) => {
   const { marked } = await mockDisagreement(page, {
     comments: [{ id: 900, body: 'Are you sure?', user: user456 }]
   });
-  await page.getByRole('button', { name: 'Withdraw my ID' }).click();
+  await page.getByRole('button', { name: 'Withdraw your ID' }).click();
   await expect(page.getByText('You withdrew your ID.')).toBeVisible();
   await expect(page.getByText('Are you sure?')).toBeVisible();
   expect(marked).toEqual([]);
@@ -504,9 +506,9 @@ test('leaves messages unread after withdrawing', async ({ page }) => {
 
 test('reports a failed withdrawal without marking anything read', async ({ page }) => {
   const { marked } = await mockDisagreement(page, { status: 500 });
-  await page.getByRole('button', { name: 'Withdraw my ID' }).click();
+  await page.getByRole('button', { name: 'Withdraw your ID' }).click();
   await expect(page.getByText("That didn't work")).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Withdraw my ID' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Withdraw your ID' })).toBeEnabled();
   expect(marked).toEqual([]);
 });
 
@@ -550,7 +552,7 @@ test('groups disagreements about the same species', async ({ page }) => {
   expect(counted).toEqual(['1 22']);
 
   // Dealing with the first one opens the next
-  await page.getByRole('button', { name: 'Withdraw my ID' }).first().click();
+  await page.getByRole('button', { name: 'Withdraw your ID' }).first().click();
   await expect(page.locator('.disagreement details').first()).toHaveAttribute('open');
 });
 
