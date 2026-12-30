@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import inatjs from 'inaturalistjs';
+  import { SegmentedControl } from '@skeletonlabs/skeleton-svelte';
   import ScientificName from '$lib/components/ScientificName.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -410,24 +411,23 @@
       <section class="space-y-2" class:opacity-50={loading} aria-labelledby="rest-heading">
         <h2 class="h3" id="rest-heading">Everything else</h2>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <nav class="flex gap-1" aria-label="Group notifications">
-            <a
-              class="btn btn-sm {view === 'user' ? 'preset-filled' : 'preset-tonal'}"
-              aria-current={view === 'user' ? 'page' : undefined}
-              data-sveltekit-noscroll
-              href={viewUrl({ by: 'user' })}
-            >
-              By user
-            </a>
-            <a
-              class="btn btn-sm {view === 'observation' ? 'preset-filled' : 'preset-tonal'}"
-              aria-current={view === 'observation' ? 'page' : undefined}
-              data-sveltekit-noscroll
-              href={viewUrl({ by: 'observation' })}
-            >
-              By observation
-            </a>
-          </nav>
+          <SegmentedControl
+            value={view}
+            onValueChange={e => goto(viewUrl({ by: e.value === 'observation' ? e.value : 'user' }), {
+              noScroll: true, keepFocus: true
+            })}
+          >
+            <SegmentedControl.Label class="sr-only">Group notifications</SegmentedControl.Label>
+            <SegmentedControl.Control class="gap-1 p-1">
+              <SegmentedControl.Indicator />
+              {#each [['user', 'By user'], ['observation', 'By observation']] as [value, label] (value)}
+                <SegmentedControl.Item {value} class="btn-sm">
+                  <SegmentedControl.ItemText>{label}</SegmentedControl.ItemText>
+                  <SegmentedControl.ItemHiddenInput />
+                </SegmentedControl.Item>
+              {/each}
+            </SegmentedControl.Control>
+          </SegmentedControl>
           <label class="mx-2 mr-auto flex items-center gap-2 text-sm">
             <input
               type="checkbox"

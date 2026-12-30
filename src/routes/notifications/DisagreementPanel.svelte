@@ -242,7 +242,7 @@
   {:else}
     <div class="flex flex-wrap gap-2">
       <button type="button" class="btn btn-sm preset-filled" {disabled} onclick={onWithdraw}>
-        Withdraw my ID
+        Withdraw your ID
       </button>
       {#each theirTaxa as taxon (taxon.id)}
         <button

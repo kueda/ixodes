@@ -34,7 +34,7 @@
           bind:checked={keepSignedIn}
           aria-describedby="keep-signed-in-help"
         />
-        Keep me signed in
+        Stay signed in
       </label>
       <p id="keep-signed-in-help" class="mt-1 text-sm opacity-70">
         Otherwise you'll need to sign in again after about a day. This saves a key to your
