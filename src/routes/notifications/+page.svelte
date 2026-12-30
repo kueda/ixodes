@@ -10,6 +10,7 @@
   import inatjs from 'inaturalistjs';
   import ScientificName from '$lib/components/ScientificName.svelte';
   import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import {
     addIdentification,
@@ -427,14 +428,17 @@
               By observation
             </a>
           </nav>
-          <a
-            class="btn btn-sm mr-auto {onlyMine ? 'preset-filled' : 'preset-tonal'}"
-            aria-current={onlyMine ? 'true' : undefined}
-            data-sveltekit-noscroll
-            href={viewUrl({ mine: !onlyMine })}
-          >
-            My observations
-          </a>
+          <label class="mx-2 mr-auto flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              class="checkbox"
+              checked={onlyMine}
+              onchange={e => goto(viewUrl({ mine: e.currentTarget.checked }), {
+                noScroll: true, keepFocus: true
+              })}
+            />
+            Only your observations
+          </label>
           {#if rest.length === 0}
             <!-- There's nothing to mark as read -->
           {:else if confirmingRest}
